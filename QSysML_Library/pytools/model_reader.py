@@ -38,6 +38,7 @@ _CTORS = {
 }
 # positional functions used by the model
 _FUNCS = {"rect": rect, "polar": polar, "sqrt": math.sqrt,
+          "cos": math.cos, "sin": math.sin,
           "tensorBasis": tensor_basis, "size": len,
           "product": lambda xs: math.prod(xs)}
 

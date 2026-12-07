@@ -41,7 +41,7 @@ package TransmonGateOperations {
                level are rotating-frame values at the drive frequency.
                The pulse envelope mathematics stays in the native model.
                Source: Krantz et al. 2019, Sec. IV C, Eqs. 84-92. */
-        ref item qubit : Quantum::Qubit;
+        ref item qubit : QuantumSystemsBase::Qubit;
         attribute rotationAngle : Real;
         attribute drivePhase : Real;
         attribute duration : Real;
@@ -53,7 +53,7 @@ package TransmonGateOperations {
                angle. Zero duration, nominally unity fidelity; performed
                by the control electronics, not the qubit.
                Source: Krantz et al. 2019, Sec. IV D 2; McKay et al. 2017. */
-        ref item qubit : Quantum::Qubit;
+        ref item qubit : QuantumSystemsBase::Qubit;
         attribute rotationAngle : Real;
     }
 

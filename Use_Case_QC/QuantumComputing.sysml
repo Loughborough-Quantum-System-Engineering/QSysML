@@ -116,7 +116,7 @@ package QuantumComputing {
 
     package quantumOperationDefinitions {
 
-        item def LogicalQubit :> Quantum::Qubit {
+        item def LogicalQubit :> QuantumSystemsBase::Qubit {
             doc /* The qubit at the logical level: the carrier that the gates of
                  the universal gate set act on. Its mapping to physical qubits
                 (error correction) is out of scope at this stage. The state
@@ -131,7 +131,7 @@ package QuantumComputing {
                 Hamiltonian evolution and quantum measurement specialise it.
                 Source: Quantum Conceptual Model (BS ISO/IEC 4879). */
             ref item actsOn : LogicalQubit[1..*];
-            attribute representedBy : Quantum::QuantumOperator[1..*];
+            attribute representedBy : QuantumSystemsBase::QuantumOperator[1..*];
         }
 
         abstract action def QuantumGate :> QuantumOperation {
@@ -142,7 +142,7 @@ package QuantumComputing {
                 physical realization layer (noisy gates) is modeled.
                  Source: Quantum Conceptual Model (BS ISO/IEC 4879);
                 Nielsen-Chuang ch 8.2. */
-            attribute : ComplexLinearAlgebra::UnitaryMatrix[1] :>> representedBy;
+            attribute : ComplexLinearAlgebraFunctions::UnitaryMatrix[1] :>> representedBy;
         }
 
         abstract action def GateSet {
@@ -167,8 +167,8 @@ package QuantumComputing {
     }
     // NamedGate / NamedState enums REMOVED 19 Nov (the swap, decisions
     // #72/#80): names by fiat are superseded by value DEFINITIONS in
-    // the QSysML library packages (Quantum/): gates in
-    // QuantumOperators.sysml (hadamard, piOverEight, cnot, ...),
-    // states and bases in QuantumStates.sysml (zeroState, oneState,
+    // the QSysML library packages (../QSysML_Library): gates in
+    // QuantumOperatorsCollection.sysml (hadamard, piOverEight, cnot, ...),
+    // states and bases in QuantumStatesCollection.sysml (zeroState, oneState,
     // plusState, minusState, zBasis, xBasis, ...).
 }
