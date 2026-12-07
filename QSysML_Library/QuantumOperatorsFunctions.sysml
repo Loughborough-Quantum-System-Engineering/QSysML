@@ -73,7 +73,7 @@
 // the control(s), the last one the target; Kronecker order
 // |00>, |01>, |10>, |11>, ...
 
-library package QuantumOperatorsCollectionFunctions {
+library package QuantumOperatorsFunctions {
     // ---------- one qubit ----------------------------------------------
 
     calc def UnitaryI :> QuantumSystemsBase::ApplyUnitary {
