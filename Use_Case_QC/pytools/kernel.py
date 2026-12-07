@@ -1,25 +1,27 @@
-"""QSysML kernel: the Python-side semantic algebra realizing the
-kernel-realized calcs of brain_storm.sysml (Defs).
+"""HCI_QSysML kernel: the Python-side semantic algebra realizing the
+kernel-realized calcs and constraints of the HCI_QSysML library.
 
-Mapping (B1): model Complex = NATIVE python complex; rect/polar mirror
-the standard functions (KerML 9.4.8). Kernel values:
-    Vector = tuple of complex          (E-coordinates)
-    Matrix = namedtuple(columns)       columns = tuple of Vectors
-    Basis  = namedtuple(dimension, members)
-    State  = namedtuple(basis, coefficients)   coefficient i <-> members[i]
+Mapping: model Complex = NATIVE python complex; rect/polar mirror the
+standard functions (KerML 9.4.8). Kernel values:
+    Vector  = tuple of complex          (E-coordinates)
+    Matrix  = namedtuple(columns)       columns = tuple of Vectors
+    Basis   = namedtuple(dimension, elements, left, right)
+    State   = namedtuple(basis, coefficients)   coefficient i <-> elements[i]
+    Operator= namedtuple(matrix, factors)       factors = subsystemDimensions
 
 Layering: the model STATES each property (assert constraints); this
-kernel REALIZES it; the contract suite VERIFIES the realization.
+kernel REALIZES it; the verification suite (../tools/) CHECKS it.
 Comparisons are tolerance-based (ULP discipline): the model writes
-ideal math (cos(pi/4) + i sin(pi/4)), floats are its evaluation.
+ideal math (cos(pi/8) + i sin(pi/8)), floats are its evaluation.
 """
 import math
 from collections import namedtuple
 
 Matrix = namedtuple("Matrix", "columns")
-Basis = namedtuple("Basis", "dimension members left right",
+Basis = namedtuple("Basis", "dimension elements left right",
                    defaults=(None, None))
 State = namedtuple("State", "basis coefficients")
+Operator = namedtuple("Operator", "matrix factors", defaults=(None,))
 
 TOL = 1e-12          # absolute tolerance for algebraic identities
 
@@ -34,10 +36,17 @@ def polar(magnitude, angle):
     return magnitude * complex(math.cos(angle), math.sin(angle))
 
 
+def product(xs):
+    out = 1
+    for x in xs:
+        out *= x
+    return out
+
+
 # ---- algebra (the column convention) ----
 
 def apply_matrix(U, V):
-    """W = U . V = SUM_k U.columns[k] * V.c[k] -- ApplyMatrix."""
+    """W = U . V = SUM_k U.columns[k] * V.c[k]."""
     rows = len(U[0])
     W = []
     for i in range(rows):
@@ -48,19 +57,19 @@ def apply_matrix(U, V):
     return tuple(W)
 
 
-def frame_to_E(coefficients, members):
-    """psi_E = SUM_i coefficients[i] . members[i] -- ApplyMatrix with the
-    basis itself as the matrix (the coordinate map INTO E)."""
-    return apply_matrix(members, coefficients)
+def frame_to_E(coefficients, elements):
+    """psi_E = SUM_i coefficients[i] . elements[i] -- the coordinate map
+    INTO the standard basis E."""
+    return apply_matrix(elements, coefficients)
 
 
-def reexpress(vector_E, members):
-    """coefficients in the basis whose columns are `members`:
-    c_i = <member_i | v_E> (conjugate-linear first argument). Valid
-    because Basis.orthonormal guarantees members are an orthonormal
+def reexpress(vector_E, elements):
+    """coefficients in the basis whose columns are `elements`:
+    c_i = <element_i | v_E> (conjugate-linear first argument). Valid
+    because Basis.orthonormal guarantees the elements are an orthonormal
     set, so M^-1 = conjugate transpose."""
     c = []
-    for col in members:
+    for col in elements:
         acc = 0 + 0j
         for r in range(len(col)):
             acc += col[r].conjugate() * vector_E[r]
@@ -69,16 +78,25 @@ def reexpress(vector_E, members):
 
 
 def tensor_basis(left, right):
-    """Composite basis (TensorBasis): Kronecker member order, position
-    p (1-based) = (i-1)*right.dimension + j -- member i of left
-    tensored with member j of right. The subsystem cut is queryable
+    """Composite basis (TensorBasis): Kronecker element order, position
+    p (1-based) = (i-1)*right.dimension + j -- element i of left
+    tensored with element j of right. The subsystem cut is queryable
     via left/right (carried on the result)."""
-    members = []
-    for a in left.members:
-        for b in right.members:
-            members.append(tuple(x * y for x in a for y in b))
-    return Basis(left.dimension * right.dimension, tuple(members),
+    elements = []
+    for a in left.elements:
+        for b in right.elements:
+            elements.append(tuple(x * y for x in a for y in b))
+    return Basis(left.dimension * right.dimension, tuple(elements),
                  left, right)
+
+
+def compose_basis(bases):
+    """Fold tensor_basis over an ordered sequence of factor bases
+    (subsystem 1 leftmost)."""
+    out = bases[0]
+    for b in bases[1:]:
+        out = tensor_basis(out, b)
+    return out
 
 
 def norm_squared(xs):
@@ -89,7 +107,18 @@ def _inner(a, b):
     return sum(a[r].conjugate() * b[r] for r in range(len(a)))
 
 
-# ---- the six realized predicates (assert-constraint acceptance) ----
+def identity(n):
+    return tuple(tuple(1 + 0j if i == j else 0j for j in range(n))
+                 for i in range(n))
+
+
+def matrices_sum(mats):
+    n, m = len(mats[0]), len(mats[0][0])
+    return tuple(tuple(sum(mat[i][j] for mat in mats)
+                       for j in range(m)) for i in range(n))
+
+
+# ---- the realized predicates (assert-constraint acceptance) ----
 
 def is_unitary(theColumns, tol=TOL):
     """U . Ut = I in column form: columns pairwise orthonormal."""
@@ -103,9 +132,9 @@ def is_unitary(theColumns, tol=TOL):
     return True
 
 
-def is_orthonormal(theMembers, tol=TOL):
-    """<m_j|m_k> = delta_jk for all pairs."""
-    return is_unitary(theMembers, tol)
+def is_orthonormal(theElements, tol=TOL):
+    """<e_j|e_k> = delta_jk for all pairs."""
+    return is_unitary(theElements, tol)
 
 
 def is_normalised(theCoefficients, tol=TOL):
@@ -133,8 +162,7 @@ def is_canonical(theCoefficients, tol=TOL):
 
 def canonicalize(theCoefficients, tol=TOL):
     """Rotate the global phase so the first nonzero coefficient is
-    real-positive, then snap residue. Constructive-when-possible:
-    known lattice results emerge already snapped."""
+    real-positive, then snap residue."""
     first = next((z for z in theCoefficients if abs(z) > tol), None)
     if first is None:
         return tuple(theCoefficients)
@@ -152,15 +180,67 @@ def canonicalize(theCoefficients, tol=TOL):
     return tuple(out)
 
 
-# ---- the flow contract (UnitaryEvolution) ----
+def completes_identity(projectors, tol=TOL):
+    """SUM_i projectors[i] == I -- measurement completeness."""
+    n = len(projectors[0])
+    return matrices_sum(projectors) == identity(n) or all(
+        abs(matrices_sum(projectors)[i][j] - (1 + 0j if i == j else 0j)) <= tol
+        for i in range(n) for j in range(n))
 
-def unitary_evolution(operation, psi):
-    """phi = operation . psi: frame -> apply -> re-express -> canonicalize.
-    The result stays in psi's own frame (sameFrame contract default)."""
-    psi_E = frame_to_E(psi.coefficients, psi.basis.members)
-    phi_E = apply_matrix(operation, psi_E)
-    phi_c = reexpress(phi_E, psi.basis.members)
+
+# ---- the realized action contracts ---------------------------------------
+
+def apply_operator(matrix, psi):
+    """phi = operation . psi: frame -> apply -> re-express ->
+    canonicalize. The result stays in psi's own frame (sameFrame
+    contract default). For a NON-unitary operation the norm is NOT
+    guaranteed -- the caller gates on normalisation before writing."""
+    psi_E = frame_to_E(psi.coefficients, psi.basis.elements)
+    phi_E = apply_matrix(matrix, psi_E)
+    phi_c = reexpress(phi_E, psi.basis.elements)
     return canonicalize(phi_c)
+
+
+def apply_on_subsystems(matrix, states):
+    """Subsystem-wise application: compose the joint frame (Kronecker,
+    subsystem 1 leftmost), form the joint input amplitudes (Kronecker
+    product of the coefficient sequences), apply, re-express in the
+    composite frame, canonicalize. The output is NECESSARILY composite
+    when the operator entangles."""
+    basis = compose_basis([s.basis for s in states])
+    joint_c = [1 + 0j]
+    for s in states:
+        joint_c = [x * y for x in joint_c for y in s.coefficients]
+    psi_E = frame_to_E(tuple(joint_c), basis.elements)
+    phi_E = apply_matrix(matrix, psi_E)
+    phi_c = reexpress(phi_E, basis.elements)
+    return basis, canonicalize(phi_c)
+
+
+def tensor_states(states):
+    """Combination only (HQS-037, decision #108): compose the joint
+    frame (Kronecker, subsystem 1 leftmost) and form the joint
+    amplitudes (Kronecker product of the coefficient sequences),
+    canonicalize. NO operation is applied -- the utility layer applies
+    operators separately, to the single joint state this returns. The
+    result is NECESSARILY composite when the factors are entangled by
+    a later application."""
+    basis = compose_basis([s.basis for s in states])
+    joint_c = [1 + 0j]
+    for s in states:
+        joint_c = [x * y for x in joint_c for y in s.coefficients]
+    return basis, canonicalize(tuple(joint_c))
+
+
+def born_probability(projector, psi_E):
+    """p = || P . psi_E ||^2 -- the norm the projection drops."""
+    return norm_squared(apply_matrix(projector, psi_E))
+
+
+def select(projector, psi_E, p):
+    """Lueders rule: psi' = P . psi_E / sqrt(p)."""
+    PE = apply_matrix(projector, psi_E)
+    return tuple(z / math.sqrt(p) for z in PE)
 
 
 def name_of(vector_E, named, tol=TOL):
@@ -179,42 +259,52 @@ def _goldens():
     s = 1.0 / math.sqrt(2.0)
     H = Matrix(columns=((rect(s, 0), rect(s, 0)),
                         (rect(s, 0), rect(-s, 0))))
-    T = Matrix(columns=((rect(1, 0), rect(0, 0)),
-                        (rect(0, 0), polar(1.0, math.pi / 4.0))))
-    zBasis = Basis(2, (e0 := (rect(1, 0), rect(0, 0)),
-                       e1 := (rect(0, 0), rect(1, 0))))
-    ONE = State(zBasis, (rect(0, 0), rect(1, 0)))
-    PLUS = State(Basis(2, H.columns), (rect(1, 0), rect(0, 0)))
-    named = {"zero": frame_to_E((rect(1, 0), rect(0, 0)), zBasis.members),
-             "one": frame_to_E(ONE.coefficients, zBasis.members),
-             "plus": frame_to_E(PLUS.coefficients, PLUS.basis.members),
-             "minus": frame_to_E((rect(0, 0), rect(-1, 0)), H.columns)}
+    X = Matrix(columns=((rect(0, 0), rect(1, 0)),
+                        (rect(1, 0), rect(0, 0))))
+    CNOT = Matrix(columns=((1, 0, 0, 0), (0, 1, 0, 0),
+                           (0, 0, 0, 1), (0, 0, 1, 0)))
+    P0 = Matrix(columns=((1, 0), (0, 0)))
+    P1 = Matrix(columns=((0, 0), (0, 1)))
+    zBasis = Basis(2, ((rect(1, 0), rect(0, 0)), (rect(0, 0), rect(1, 0))))
+    xBasis = Basis(2, H.columns)
+    PLUS = State(xBasis, (rect(1, 0), rect(0, 0)))
+    ZERO = State(zBasis, (rect(1, 0), rect(0, 0)))
+    ZEROxZ = Basis(4, tuple(a for m in zBasis.elements for a in (
+        tuple(x * y for x in m for y in zBasis.elements[0]),
+        tuple(x * y for x in m for y in zBasis.elements[1]))))
 
     checks = [
-        ("h is unitary", is_unitary(H.columns)),
-        ("t is unitary", is_unitary(T.columns)),
-        ("zBasis orthonormal", is_orthonormal(zBasis.members)),
-        ("one normalised", is_normalised(ONE.coefficients)),
-        ("plus normalised", is_normalised(PLUS.coefficients)),
-        ("plus canonical", is_canonical(PLUS.coefficients)),
+        ("H, X, CNOT unitary", all(is_unitary(m.columns)
+                                   for m in (H, X, CNOT))),
+        ("derived dimension == column count (square)",
+             all(len(m.columns) == len(m.columns[0]) for m in (H, X, CNOT))),
+        ("product((2, 2)) == 4", product((2, 2)) == 4),
+        ("P0 + P1 == I (completes identity)",
+             completes_identity([P0.columns, P1.columns])),
     ]
-    phi_one = unitary_evolution(T.columns, ONE)
-    checks.append(("T.one canonical == one writing",
-                   phi_one == canonicalize(ONE.coefficients)))
-    nm_one = name_of(frame_to_E(phi_one, ONE.basis.members), named)
-    checks.append(("T.one named 'one'", nm_one == "one"))
-    checks.append(("T.one norm preserved",
-                   state_norms_equal(State(ONE.basis, phi_one), ONE)))
+    basis, phi = apply_on_subsystems(CNOT.columns, [PLUS, ZERO])
+    checks.append(("OnSubsystems composes xBasis (x) zBasis",
+                   basis.dimension == 4 and basis.left is xBasis))
+    phi_E = frame_to_E(phi, basis.elements)
+    phiplus_E = (s, 0, 0, s)
+    checks.append(("CNOT(|+>|0>) == |Phi+> (ray, E-frame)",
+                   all(abs(a - b) <= TOL for a, b in zip(phi_E, phiplus_E))))
+    p = born_probability(P0.columns, frame_to_E(PLUS.coefficients,
+                                                PLUS.basis.elements))
+    checks.append(("Born P0 on |+> == 0.5", abs(p - 0.5) <= TOL))
+    post = select(P0.columns, frame_to_E(PLUS.coefficients,
+                                         PLUS.basis.elements), p)
+    checks.append(("Lueders: post-select 0 on |+> == |0> (E-frame)",
+                   all(abs(a - b) <= TOL for a, b in zip(post, (1, 0)))))
 
-    phi_plus = unitary_evolution(T.columns, PLUS)
-    nm_plus = name_of(frame_to_E(phi_plus, PLUS.basis.members), named)
-    checks.append(("T.plus anonymous (no ray match)", nm_plus is None))
+    # T|+> exact twin check (the doc's tOnPlus scenario)
+    T = Matrix(columns=((rect(1, 0), rect(0, 0)),
+                        (rect(0, 0), polar(1.0, math.pi / 4.0))))
+    phi = apply_operator(T.columns, PLUS)
     c8, s8 = math.cos(math.pi / 8.0), math.sin(math.pi / 8.0)
-    checks.append(("T.plus == cos(pi/8)|+> - i sin(pi/8)|->",
+    checks.append(("T|+> == (cos(pi/8), -i sin(pi/8)) in |+>'s frame",
                    all(abs(a - b) <= TOL for a, b in
-                       zip(phi_plus, (complex(c8, 0.0), complex(0.0, -s8))))))
-    checks.append(("T.plus norm preserved",
-                   state_norms_equal(State(PLUS.basis, phi_plus), PLUS)))
+                       zip(phi, (complex(c8, 0.0), complex(0.0, -s8))))))
 
     ok = True
     for label, passed in checks:

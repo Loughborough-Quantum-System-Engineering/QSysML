@@ -59,7 +59,7 @@ package TransmonGateOperations {
 
     // ── the control-level realizations of the logical gates ──
 
-    action def HadamardControl :> GateOperation::HadamardGate {
+    action def HadamardControl :> QuantumComputing::quantumOperationDefinitions::QuantumGate {
         doc /* Control-level realization of the Hadamard gate on the
                fixed-frequency transmon: H = Z(pi/2) X(pi/2) Z(pi/2) —
                one physical drive pulse bracketed by two zero-time frame
@@ -67,14 +67,14 @@ package TransmonGateOperations {
                calibration margins.
                Source: Krantz et al. 2019, Eq. 99; McKay et al. 2017. */
         action fc1 : FrameChange {
-            attribute :>> rotationAngle = BasicSetup::pi / 2;
+            attribute :>> rotationAngle = TrigFunctions::pi / 2;
         }
         action dp : DrivePulse {
-            attribute :>> rotationAngle = BasicSetup::pi / 2;
+            attribute :>> rotationAngle = TrigFunctions::pi / 2;
             attribute :>> drivePhase = 0.0;
         }
         action fc2 : FrameChange {
-            attribute :>> rotationAngle = BasicSetup::pi / 2;
+            attribute :>> rotationAngle = TrigFunctions::pi / 2;
         }
         first fc1 then dp;
         first dp then fc2;
@@ -83,12 +83,12 @@ package TransmonGateOperations {
         bind fc2.qubit = actsOn;
     }
 
-    action def TControl :> GateOperation::TGate {
+    action def TControl :> QuantumComputing::quantumOperationDefinitions::QuantumGate {
         doc /* Control-level realization of the T gate: T = R_z(pi/4), a
                pure frame change — no physical pulse.
                Source: Krantz et al. 2019, Sec. IV D 2. */
         action fc : FrameChange {
-            attribute :>> rotationAngle = BasicSetup::pi / 4;
+            attribute :>> rotationAngle = TrigFunctions::pi / 4;
         }
         bind fc.qubit = actsOn;
     }

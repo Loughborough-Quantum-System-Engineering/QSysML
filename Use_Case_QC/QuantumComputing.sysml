@@ -142,7 +142,7 @@ package QuantumComputing {
                 physical realization layer (noisy gates) is modeled.
                  Source: Quantum Conceptual Model (BS ISO/IEC 4879);
                 Nielsen-Chuang ch 8.2. */
-            attribute : Quantum::MathExpression::UnitaryMatrix[1] :>> representedBy;
+            attribute : ComplexLinearAlgebra::UnitaryMatrix[1] :>> representedBy;
         }
 
         abstract action def GateSet {
@@ -166,29 +166,9 @@ package QuantumComputing {
 
     }
     // NamedGate / NamedState enums REMOVED 19 Nov (the swap, decisions
-    // #72/#80): names by fiat are superseded by value DEFINITIONS --
-    // h, t in GateOperations.sysml; zero, one in quantum.sysml;
-    // plus, minus in GateOperations.sysml (xBasis members).
-
-    // ---------- Utility (Kyon's action layer) --------------------------
-    // Moved verbatim from brain_storm.sysml 19 Nov; untyped sketches,
-    // work in progress -- the M2M does not touch this package.
-
-    package Utility {
-        action def UnitaryOperator {
-            calc UnitaryEvolution;
-            in InitialQuantumState;
-            out FinalQuantumState;
-        }
-
-        action def QuantumStatePreparation {
-
-        }
-
-        action def QuantumMeasurement {
-            calc MeasurementOperator;
-            in QuantumState;
-            out MeasurementResult;
-        }
-    }
+    // #72/#80): names by fiat are superseded by value DEFINITIONS in
+    // the QSysML library packages (Quantum/): gates in
+    // QuantumOperators.sysml (hadamard, piOverEight, cnot, ...),
+    // states and bases in QuantumStates.sysml (zeroState, oneState,
+    // plusState, minusState, zBasis, xBasis, ...).
 }

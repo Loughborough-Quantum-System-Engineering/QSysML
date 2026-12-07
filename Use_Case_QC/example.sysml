@@ -1,149 +1,50 @@
-// Example.sysml -- every basis and state IMPLEMENTED, plus gate
-// application examples (19 Nov, decisions #65-#89).
+// Example.sysml -- the certified gate scenarios over the QSysML library
+// packages (Quantum/), which now own the whole vocabulary.
 //
-// Reading guide, per basis:
-//   1. the members (what the basis is);
-//   2. the member states written in their own basis (positional
-//      coefficients -- position i pairs with members[i]);
-//   3. the same states written over the OTHER basis (basis-relativity:
-//      one ray, different numbers -- verified identical when framed
-//      to E by the kernel).
+// Where things live since the library move (old quantum.sysml and
+// GateOperations.sysml are superseded -- recoverable from git history):
+//   Quantum/QuantumCore.sysml        ComplexLinearAlgebra (Vector, Matrix,
+//                                    UnitaryMatrix, kernel-realized
+//                                    predicates) + Quantum (QuantumSystem,
+//                                    Basis, TensorBasis, QuantumState,
+//                                    ApplyQuantumOperator, ApplyUnitary)
+//                                    -- ONE file, the packages are mutually
+//                                    dependent and cross-file cycles do
+//                                    not resolve in load order;
+//   Quantum/QuantumStates.sysml      named bases and states: zBasis, xBasis,
+//                                    zzBasis, zeroState, oneState, plusState,
+//                                    minusState, zeroZeroState, ..., the Bell
+//                                    states, ghzState, wState
+//   Quantum/QuantumOperators.sysml   named unitaries: hadamard, piOverEight,
+//                                    cnot, ...
+//   Quantum/QuantumUtility.sysml     realized action families: UnitaryH,
+//                                    TensorStates, Measurement, ...
 //
-// The gate flows at the end were declared INCOMPLETE and are now
-// COMPLETED by the M2M
-//   pytools/m2m.py ../quantum.sysml ../QuantumComputing.sysml \
-//                  ../GateOperations.sysml ../Example.sysml --apply
-// (computes each flow in the kernel, writes the completed return
-// bindings back into this file, UPDATE-not-append -- re-running is a
-// no-op). Flows live DIRECTLY in this package (no per-flow wrapper
-// packages). To add a flow: declare it WITHOUT return bindings, run
-// --apply.
+// This file keeps only what the library LACKS:
+//   bellBasis  the Bell basis itself -- the library provides the Bell
+//              STATES over zzBasis, not the basis they form;
+//   phiPlus    Phi+ written in ITS OWN basis (bellBasis);
+//   plusZero   the |+>|0> product seed of bellPrep.
+// Everything else is referenced from QuantumStates directly: the
+// basis-relativity demonstrations (one ray, different numbers) live
+// in QuantumStates.sysml now.
+//
+// The gate flows are completed by the M2M (kernel.py + m2m.py): the
+// kernel computes each flow, ray-matches the result against named
+// library states (anonymous construction otherwise), and writes the
+// return binding back -- UPDATE-not-append, so re-running is a no-op.
+// To add a flow: declare it WITHOUT the return binding, then run
+//   python3 pytools/m2m.py Quantum/QuantumCore.sysml \
+//       Quantum/QuantumStates.sysml Quantum/QuantumOperators.sysml \
+//       Quantum/QuantumUtility.sysml example.sysml --apply
 
 package Example {
     private import ScalarValues::*;
     private import ComplexFunctions::*;     // rect (9.4.8)
     private import RealFunctions::*;        // sqrt (9.4.9)
+    private import TrigFunctions::*;        // cos, sin, pi
 
-    // ═══ 1. the COMPUTATIONAL basis (z), states 0 and 1 ═════════════
-
-    attribute computationalBasis : Quantum::A::Basis {
-        :>> dimension = 2;
-        :>> members =
-            (Quantum::MathExpression::Vector(c =
-                (rect(1.0, 0.0), rect(0.0, 0.0))),                  // member 1 = |0>
-             Quantum::MathExpression::Vector(c =
-                (rect(0.0, 0.0), rect(1.0, 0.0))));                 // member 2 = |1>
-    }
-
-    // member states, written in their own basis: the coefficient at
-    // position i IS members[i] -- a basis state is its own position.
-    attribute stateZero : Quantum::A::QuantumState {
-        :>> basis = computationalBasis;
-        :>> coefficients = (rect(1.0, 0.0), rect(0.0, 0.0));        // = |0>
-    }
-    attribute stateOne : Quantum::A::QuantumState {
-        :>> basis = computationalBasis;
-        :>> coefficients = (rect(0.0, 0.0), rect(1.0, 0.0));        // = |1>
-    }
-
-    // ═══ 2. the HADAMARD basis (x), states + and - ══════════════════
-
-    attribute hadamardBasis : Quantum::A::Basis {
-        :>> dimension = 2;
-        :>> members =
-            (Quantum::MathExpression::Vector(c =
-                (rect(1.0 / sqrt(2.0), 0.0), rect(1.0 / sqrt(2.0), 0.0))),   // member 1 = |+>
-             Quantum::MathExpression::Vector(c =
-                (rect(1.0 / sqrt(2.0), 0.0), rect(-1.0 / sqrt(2.0), 0.0)))); // member 2 = |->
-    }
-
-    // member states, written in their own basis: position 1 is |+>,
-    // position 2 is |-> -- the writing a z-reader would not recognize.
-    attribute statePlus : Quantum::A::QuantumState {
-        :>> basis = hadamardBasis;
-        :>> coefficients = (rect(1.0, 0.0), rect(0.0, 0.0));        // = |+>
-    }
-    attribute stateMinus : Quantum::A::QuantumState {
-        :>> basis = hadamardBasis;
-        :>> coefficients = (rect(0.0, 0.0), rect(1.0, 0.0));        // = |->
-    }
-
-    // the same states over the COMPUTATIONAL basis -- the numbers the
-    // x-writing hides: |+> = (1/sqrt(2))(|0> + |1>), |-> = (1/sqrt(2))(|0> - |1>)
-    attribute statePlusComputational : Quantum::A::QuantumState {
-        :>> basis = computationalBasis;
-        :>> coefficients =
-            (rect(1.0 / sqrt(2.0), 0.0), rect(1.0 / sqrt(2.0), 0.0));
-    }
-    attribute stateMinusComputational : Quantum::A::QuantumState {
-        :>> basis = computationalBasis;
-        :>> coefficients =
-            (rect(1.0 / sqrt(2.0), 0.0), rect(-1.0 / sqrt(2.0), 0.0));
-    }
-
-    // and the reverse view: the z states written over the HADAMARD
-    // basis -- |0> = (1/sqrt(2))(|+> + |->), |1> = (1/sqrt(2))(|+> - |->)
-    attribute stateZeroHadamard : Quantum::A::QuantumState {
-        :>> basis = hadamardBasis;
-        :>> coefficients =
-            (rect(1.0 / sqrt(2.0), 0.0), rect(1.0 / sqrt(2.0), 0.0));
-    }
-    attribute stateOneHadamard : Quantum::A::QuantumState {
-        :>> basis = hadamardBasis;
-        :>> coefficients =
-            (rect(1.0 / sqrt(2.0), 0.0), rect(-1.0 / sqrt(2.0), 0.0));
-    }
-
-    // ═══ 3. the two-qubit COMPOSITE basis ═══════════════════════════
-    // Tensor composition of the computational basis with itself:
-    // dimension 4; positions (1-based Kronecker) 1 = |00>, 2 = |01>,
-    // 3 = |10>, 4 = |11>. The members are DERIVED by the kernel
-    // (Kronecker products of the factor members) -- not written out.
-    // The subsystem cut is queryable: left/right = the factors.
-    attribute twoQubitBasis : Quantum::A::TensorBasis {
-        :>> left = computationalBasis;
-        :>> right = computationalBasis;
-    }
-
-    // ---------- composite member states ---------------------------------
-    // The computational basis states of the composite, written
-    // positionally (position i pairs with members[i]):
-    //   ket00 = position 1, ket01 = position 2,
-    //   ket10 = position 3, ket11 = position 4.
-    attribute ket00 : Quantum::A::QuantumState {
-        :>> basis = twoQubitBasis;
-        :>> coefficients =
-            (rect(1.0, 0.0), rect(0.0, 0.0),
-             rect(0.0, 0.0), rect(0.0, 0.0));
-    }
-    attribute ket01 : Quantum::A::QuantumState {
-        :>> basis = twoQubitBasis;
-        :>> coefficients =
-            (rect(0.0, 0.0), rect(1.0, 0.0),
-             rect(0.0, 0.0), rect(0.0, 0.0));
-    }
-    attribute ket10 : Quantum::A::QuantumState {
-        :>> basis = twoQubitBasis;
-        :>> coefficients =
-            (rect(0.0, 0.0), rect(0.0, 0.0),
-             rect(1.0, 0.0), rect(0.0, 0.0));
-    }
-    attribute ket11 : Quantum::A::QuantumState {
-        :>> basis = twoQubitBasis;
-        :>> coefficients =
-            (rect(0.0, 0.0), rect(0.0, 0.0),
-             rect(0.0, 0.0), rect(1.0, 0.0));
-    }
-
-    // the entanglement seed: |+>|0> -- a PRODUCT state (one writing)
-    attribute plusZero : Quantum::A::QuantumState {
-        :>> basis = twoQubitBasis;
-        :>> coefficients =
-            (rect(1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0),
-             rect(1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0));
-    }
-
-    // ═══ 4. the BELL basis, one of the Bell states ══════════════════
+    // ═══ the BELL basis (library gap) ═══════════════════════════════
     // The four Bell members, in computational (E) coordinates:
     //   Phi+ = (|00> + |11>)/sqrt(2)
     //   Phi- = (|00> - |11>)/sqrt(2)
@@ -152,81 +53,116 @@ package Example {
     // Every member is ENTANGLED across the q1|q2 cut -- the basis does
     // NOT factor, which is why it is declared a plain Basis, not a
     // TensorBasis. Orthonormality is asserted on Basis and
-    // kernel-verified.
-    attribute bellBasis : Quantum::A::Basis {
+    // kernel-verified. The members are NAMED vectors (the QuantumStates
+    // idiom) -- anonymous Type(arguments) constructor calls do not
+    // validate (the pilot accepts behavior invocations only).
+    attribute phiPlusElement : ComplexLinearAlgebra::Vector {
+        :>> c =
+            (rect(1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0),
+             rect(0.0, 0.0), rect(1.0 / sqrt(2.0), 0.0));            // = Phi+
+    }
+    attribute phiMinusElement : ComplexLinearAlgebra::Vector {
+        :>> c =
+            (rect(1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0),
+             rect(0.0, 0.0), rect(-1.0 / sqrt(2.0), 0.0));           // = Phi-
+    }
+    attribute psiPlusElement : ComplexLinearAlgebra::Vector {
+        :>> c =
+            (rect(0.0, 0.0), rect(1.0 / sqrt(2.0), 0.0),
+             rect(1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0));            // = Psi+
+    }
+    attribute psiMinusElement : ComplexLinearAlgebra::Vector {
+        :>> c =
+            (rect(0.0, 0.0), rect(1.0 / sqrt(2.0), 0.0),
+             rect(-1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0));           // = Psi-
+    }
+
+    attribute bellBasis : Quantum::Basis {
         :>> dimension = 4;
-        :>> members =
-            (Quantum::MathExpression::Vector(c =
-                (rect(1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0),
-                 rect(0.0, 0.0), rect(1.0 / sqrt(2.0), 0.0))),      // member 1 = Phi+
-             Quantum::MathExpression::Vector(c =
-                (rect(1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0),
-                 rect(0.0, 0.0), rect(-1.0 / sqrt(2.0), 0.0))),     // member 2 = Phi-
-             Quantum::MathExpression::Vector(c =
-                (rect(0.0, 0.0), rect(1.0 / sqrt(2.0), 0.0),
-                 rect(1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0))),      // member 3 = Psi+
-             Quantum::MathExpression::Vector(c =
-                (rect(0.0, 0.0), rect(1.0 / sqrt(2.0), 0.0),
-                 rect(-1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0))));    // member 4 = Psi-
+        :>> elements =
+            (phiPlusElement, phiMinusElement, psiPlusElement, psiMinusElement);
     }
 
     // ONE of the Bell states -- Phi+, written in ITS OWN basis:
     // position 1 carries the whole description (coefficient 1), the
-    // rest zero -- canonical by construction.
-    attribute phiPlus : Quantum::A::QuantumState {
+    // rest zero -- canonical by construction. The SAME physical state
+    // over the two-qubit computational basis is the library's
+    // QuantumStates::phiPlusState -- one ray, two writings.
+    attribute phiPlus : Quantum::QuantumState {
         :>> basis = bellBasis;
         :>> coefficients =
             (rect(1.0, 0.0), rect(0.0, 0.0),
              rect(0.0, 0.0), rect(0.0, 0.0));
     }
 
-    // the SAME physical state, written over the two-qubit COMPUTATIONAL
-    // basis -- basis-relativity: one ray, two writings, verified
-    // identical when framed to E by the kernel.
-    attribute phiPlusComputational : Quantum::A::QuantumState {
-        :>> basis = twoQubitBasis;
+    // the entanglement seed: |+>|0> -- a PRODUCT state (one writing)
+    attribute plusZero : Quantum::QuantumState {
+        :>> basis = QuantumStates::zzBasis;
         :>> coefficients =
             (rect(1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0),
-             rect(0.0, 0.0), rect(1.0 / sqrt(2.0), 0.0));
+             rect(1.0 / sqrt(2.0), 0.0), rect(0.0, 0.0));
+    }
+
+    // T|+> in the xBasis frame: (cos(pi/8), -i sin(pi/8)) -- named
+    // (see the tOnStatePlus note below) and kernel-verified.
+    attribute tOnPlusResult : Quantum::QuantumState {
+        :>> basis = QuantumStates::xBasis;
+        :>> coefficients =
+            (rect(cos(pi / 8.0), 0.0), rect(0.0, -sin(pi / 8.0)));
     }
 
     // ═══ gate flows (COMPLETED by the M2M) ══════════════════════════
-    // Declared directly in this package -- one flow, one calc usage;
-    // no per-flow wrapper packages.
+    // One flow, one calc usage specializing the library's
+    // Quantum::ApplyUnitary; the operation binds a QuantumOperators
+    // unitary, the inputs/outputs bind QuantumStates named states (the
+    // kernel ray-matches across frames). Declared directly in this
+    // package -- no per-flow wrapper packages.
 
-    calc hOnZero : Quantum::UnitaryEvolution {
-        in operation = GateOperations::h;
-        in psi = stateZero;
-        return phi = statePlus;
+    calc hOnZero : Quantum::ApplyUnitary {
+        attribute :>> operation = QuantumOperators::hadamard;
+        in InitialQuantumState = QuantumStates::zeroState;
+        return OutputQuantumState = QuantumStates::plusState;
     }
 
-    calc hOnMinus : Quantum::UnitaryEvolution {
-        in operation = GateOperations::h;
-        in psi = stateMinus;
-        return phi = stateOne;
+    calc hOnMinus : Quantum::ApplyUnitary {
+        attribute :>> operation = QuantumOperators::hadamard;
+        in InitialQuantumState = QuantumStates::minusState;
+        return OutputQuantumState = QuantumStates::oneState;
     }
 
-    calc tOnStatePlus : Quantum::UnitaryEvolution {
-        in operation = GateOperations::t;
-        in psi = statePlus;
-        return phi = Quantum::A::QuantumState(basis = hadamardBasis, coefficients = (rect(cos(pi / 8.0), 0.0), rect(0.0, -sin(pi / 8.0))));
+    calc tOnStatePlus : Quantum::ApplyUnitary {
+        attribute :>> operation = QuantumOperators::piOverEight;
+        in InitialQuantumState = QuantumStates::plusState;
+        // T|+> has no named library state: this named state is the
+        // result in the input state's own frame (xBasis) per sameFrame
+        // -- named, because anonymous Type(arguments) constructions do
+        // not validate (the pilot accepts behavior invocations only).
+        return OutputQuantumState = tOnPlusResult;
     }
 
-    calc cnotOnTen : Quantum::UnitaryEvolution {
-        in operation = GateOperations::cnot;
-        in psi = ket10;
-        return phi = ket11;
+    calc tOnOne : Quantum::ApplyUnitary {
+        attribute :>> operation = QuantumOperators::piOverEight;
+        in InitialQuantumState = QuantumStates::oneState;
+        // T|1> = e^{i pi/4} |1> -- the same ray, canonicalized back
+        // to the named state.
+        return OutputQuantumState = QuantumStates::oneState;
     }
 
-    calc cnotOnEleven : Quantum::UnitaryEvolution {
-        in operation = GateOperations::cnot;
-        in psi = ket11;
-        return phi = ket10;
+    calc cnotOnTen : Quantum::ApplyUnitary {
+        attribute :>> operation = QuantumOperators::cnot;
+        in InitialQuantumState = QuantumStates::oneZeroState;
+        return OutputQuantumState = QuantumStates::oneOneState;
     }
 
-    calc bellPrep : Quantum::UnitaryEvolution {
-        in operation = GateOperations::cnot;
-        in psi = plusZero;
-        return phi = phiPlus;
+    calc cnotOnEleven : Quantum::ApplyUnitary {
+        attribute :>> operation = QuantumOperators::cnot;
+        in InitialQuantumState = QuantumStates::oneOneState;
+        return OutputQuantumState = QuantumStates::oneZeroState;
+    }
+
+    calc bellPrep : Quantum::ApplyUnitary {
+        attribute :>> operation = QuantumOperators::cnot;
+        in InitialQuantumState = plusZero;
+        return OutputQuantumState = phiPlus;
     }
 }
