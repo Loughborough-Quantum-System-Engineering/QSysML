@@ -59,9 +59,7 @@ library package QuantumSystemsBase {
             SequenceFunctions::size(amplitudes) == SequenceFunctions::size(componentStates)
         }
     }
-    abstract attribute def MeasurementBasis :> Basis {
-        doc /* Basis in which a measurement is performed, eigenbasis of a non-degenerate observable. Not in ISO/IEC 4879. */
-    }
+
     abstract attribute def Basis {
         doc
         /* Basis. Set of basis states spanning a Hilbert space, often complete and orthonormal (3.2.9 Note 2).
