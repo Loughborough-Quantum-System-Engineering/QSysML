@@ -1,4 +1,4 @@
-library package ComplexLinearAlgebraFunctions {
+library package ComplexLinearAlgebra {
     attribute def Vector :> VectorValues::NumericalVectorValue {
         doc
         /* raw coordinates in the standard basis E -- the fixed
@@ -20,7 +20,7 @@ library package ComplexLinearAlgebraFunctions {
             /* every column carries the same coordinate count */
             columns->ControlFunctions::forAll {
                 in col : Vector;
-                SequenceFunctions::size(col.c) == SequenceFunctions::size(columns#(1).$::ComplexLinearAlgebraFunctions::Vector::c)
+                SequenceFunctions::size(col.c) == SequenceFunctions::size(columns#(1).$::ComplexLinearAlgebra::Vector::c)
             }
         }
     }
@@ -46,7 +46,7 @@ library package ComplexLinearAlgebraFunctions {
          * chains through the inherited Matrix typing. */
         assert constraint square {
             /* row count == column count */
-            SequenceFunctions::size(columns) == SequenceFunctions::size(columns#(1).$::ComplexLinearAlgebraFunctions::Vector::c)
+            SequenceFunctions::size(columns) == SequenceFunctions::size(columns#(1).$::ComplexLinearAlgebra::Vector::c)
         }
         assert constraint unitary {
             /* U . Ut = I -- in column form: the columns are
@@ -88,8 +88,8 @@ library package ComplexLinearAlgebraFunctions {
         doc
         /* true iff the two states carry equal coefficient
          * norms -- frame-invariant (basis change preserves it). */
-        in firstState : QuantumSystemsBase::QuantumState;
-        in secondState : QuantumSystemsBase::QuantumState;
+        in firstState : Ontology::QuantumState;
+        in secondState : Ontology::QuantumState;
         return result : ScalarValues::Boolean;
     }
     calc def isCanonical {
@@ -112,9 +112,9 @@ library package ComplexLinearAlgebraFunctions {
          * right.dimension + j -- element i of left tensored with
          * element j of right. Kernel-realized; the result is an
          * QuantumBase::TensorBasis, so the subsystem cut is queryable. */
-        in left : QuantumSystemsBase::Basis;
-        in right : QuantumSystemsBase::Basis;
-        return b : QuantumUtilityCollection::TensorBasis;
+        in left : Ontology::Basis;
+        in right : Ontology::Basis;
+        return b : Utility::TensorBasis;
     }
     calc def isSuperposition {
         doc
@@ -132,8 +132,8 @@ library package ComplexLinearAlgebraFunctions {
         /* frame-aware form: true iff theState, re-expressed in
          * theBasis, satisfies isSuperposition. Kernel performs the
          * change of basis first. Kernel-realized. */
-        in theState : QuantumSystemsBase::QuantumState;
-        in theBasis : QuantumSystemsBase::Basis;
+        in theState : Ontology::QuantumState;
+        in theBasis : Ontology::Basis;
         return result : ScalarValues::Boolean;
     }
     calc def isEntangledState {
@@ -148,7 +148,7 @@ library package ComplexLinearAlgebraFunctions {
          * isInHilbertSpace(theCoefficients, theCut).
          * Kernel-realized. */
         in theCoefficients : ScalarValues::Complex [2..*] ordered nonunique;
-        in theCut : QuantumUtilityCollection::TensorBasis;
+        in theCut : Utility::TensorBasis;
         return result : ScalarValues::Boolean;
     }
     calc def isInHilbertSpace {
@@ -160,7 +160,7 @@ library package ComplexLinearAlgebraFunctions {
          * is NOT checked; pair with isCanonical where deterministic
          * writing is required. */
         in theCoefficients : ScalarValues::Complex [2..*] ordered nonunique;
-        in theBasis : QuantumSystemsBase::Basis;
+        in theBasis : Ontology::Basis;
         return result : ScalarValues::Boolean = SequenceFunctions::size(theCoefficients) == theBasis.dimension and isNormalised(theCoefficients);
     }
     calc def completesToIdentity {

@@ -1,17 +1,17 @@
-library package QuantumStatesCollection {
-    attribute '|0>' : ComplexLinearAlgebraFunctions::Vector {
+library package QStates {
+    attribute '|0>' : ComplexLinearAlgebra::Vector {
         doc
         /* |0> as a coordinate vector: (1, 0) in E. Element 1 of
          * zBasis; as a state, see zeroState. */
         :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|1>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|1>' : ComplexLinearAlgebra::Vector {
         doc
         /* |1> as a coordinate vector: (0, 1) in E. Element 2 of
          * zBasis; as a state, see oneState. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute '|+>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|+>' : ComplexLinearAlgebra::Vector {
         doc
         /* |+> = ( |0> + |1> ) / sqrt(2) as a coordinate vector:
          * (1 / sqrt(2), 1 / sqrt(2)) in E -- the +1 eigenvector of
@@ -19,7 +19,7 @@ library package QuantumStatesCollection {
          * see plusState. */
         :>> c = (ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0));
     }
-    attribute '|->' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|->' : ComplexLinearAlgebra::Vector {
         doc
         /* |-> = ( |0> - |1> ) / sqrt(2) as a coordinate vector:
          * (1 / sqrt(2), -1 / sqrt(2)) in E -- the -1 eigenvector of
@@ -27,7 +27,7 @@ library package QuantumStatesCollection {
          * see minusState. */
         :>> c = (ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(-1 / RealFunctions::sqrt(2), 0.0));
     }
-    attribute '|+i>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|+i>' : ComplexLinearAlgebra::Vector {
         doc
         /* |+i> = ( |0> + i|1> ) / sqrt(2) as a coordinate vector:
          * (1 / sqrt(2), i / sqrt(2)) in E -- the +1 eigenvector of
@@ -35,7 +35,7 @@ library package QuantumStatesCollection {
          * see plusIState. */
         :>> c = (ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 1 / RealFunctions::sqrt(2)));
     }
-    attribute '|-i>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|-i>' : ComplexLinearAlgebra::Vector {
         doc
         /* |-i> = ( |0> - i|1> ) / sqrt(2) as a coordinate vector:
          * (1 / sqrt(2), -i / sqrt(2)) in E -- the -1 eigenvector of
@@ -43,7 +43,7 @@ library package QuantumStatesCollection {
          * see minusIState. */
         :>> c = (ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, -1 / RealFunctions::sqrt(2)));
     }
-    attribute zBasis : QuantumSystemsBase::Basis {
+    attribute zBasis : Ontology::Basis {
         doc
         /* Computational basis: ('|0>', '|1>') = { |0>, |1> } -- the
          * eigenbasis of the Pauli Z operator (eigenvalues +1, -1).
@@ -55,7 +55,7 @@ library package QuantumStatesCollection {
         :>> dimension = 2;
         :>> members = ('|0>', '|1>');
     }
-    attribute xBasis : QuantumSystemsBase::Basis {
+    attribute xBasis : Ontology::Basis {
         doc
         /* Hadamard basis: ('|+>', '|->') = { |+>, |-> } -- the eigenbasis
          * of the Pauli X operator (eigenvalues +1, -1). Also known
@@ -64,7 +64,7 @@ library package QuantumStatesCollection {
         :>> dimension = 2;
         :>> members = ('|+>', '|->');
     }
-    attribute yBasis : QuantumSystemsBase::Basis {
+    attribute yBasis : Ontology::Basis {
         doc
         /* Circular basis: ('|+i>', '|-i>') = { |+i>, |-i> } -- the
          * eigenbasis of the Pauli Y operator (eigenvalues +1, -1).
@@ -74,7 +74,7 @@ library package QuantumStatesCollection {
         :>> dimension = 2;
         :>> members = ('|+i>', '|-i>');
     }
-    attribute zeroState : QuantumSystemsBase::QuantumState {
+    attribute zeroState : Ontology::QuantumState {
         doc
         /* |0>: the 0 computational state -- a computational-basis
          * measurement returns 0 with certainty; north pole of the
@@ -86,7 +86,7 @@ library package QuantumStatesCollection {
         :>> basis = zBasis;
         :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute oneState : QuantumSystemsBase::QuantumState {
+    attribute oneState : Ontology::QuantumState {
         doc
         /* |1>: the 1 computational state -- a computational-basis
          * measurement returns 1 with certainty; south pole of the
@@ -98,7 +98,7 @@ library package QuantumStatesCollection {
         :>> basis = zBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute plusState : QuantumSystemsBase::QuantumState {
+    attribute plusState : Ontology::QuantumState {
         doc
         /* |+> = ( |0> + |1> ) / sqrt(2): the equal superposition of
          * the two computational states with no relative phase, +1
@@ -112,7 +112,7 @@ library package QuantumStatesCollection {
         :>> basis = xBasis;
         :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute minusState : QuantumSystemsBase::QuantumState {
+    attribute minusState : Ontology::QuantumState {
         doc
         /* |-> = ( |0> - |1> ) / sqrt(2): the equal superposition
          * with relative phase pi, -1 eigenstate of the Pauli X
@@ -125,7 +125,7 @@ library package QuantumStatesCollection {
         :>> basis = xBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute plusIState : QuantumSystemsBase::QuantumState {
+    attribute plusIState : Ontology::QuantumState {
         doc
         /* |+i> = ( |0> + i|1> ) / sqrt(2): the equal superposition
          * with relative phase +pi/2, +1 eigenstate of the Pauli Y
@@ -138,7 +138,7 @@ library package QuantumStatesCollection {
         :>> basis = yBasis;
         :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute minusIState : QuantumSystemsBase::QuantumState {
+    attribute minusIState : Ontology::QuantumState {
         doc
         /* |-i> = ( |0> - i|1> ) / sqrt(2): the equal superposition
          * with relative phase -pi/2, -1 eigenstate of the Pauli Y
@@ -151,31 +151,31 @@ library package QuantumStatesCollection {
         :>> basis = yBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute '|00>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|00>' : ComplexLinearAlgebra::Vector {
         doc
         /* |00> = |0> tensor |0>: (1, 0, 0, 0) in E. Element 1 of
          * zzBasis; as a state, see zeroZeroState. */
         :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|01>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|01>' : ComplexLinearAlgebra::Vector {
         doc
         /* |01> = |0> tensor |1>: (0, 1, 0, 0) in E. Element 2 of
          * zzBasis; as a state, see zeroOneState. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|10>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|10>' : ComplexLinearAlgebra::Vector {
         doc
         /* |10> = |1> tensor |0>: (0, 0, 1, 0) in E. Element 3 of
          * zzBasis; as a state, see oneZeroState. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|11>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|11>' : ComplexLinearAlgebra::Vector {
         doc
         /* |11> = |1> tensor |1>: (0, 0, 0, 1) in E. Element 4 of
          * zzBasis; as a state, see oneOneState. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute zzBasis : QuantumUtilityCollection::TensorBasis {
+    attribute zzBasis : Utility::TensorBasis {
         doc
         /* Computational basis of two qubits: ('|00>', '|01>', '|10>', '|11>')
          * = { |00>, |01>, |10>, |11> } in Kronecker order -- the
@@ -189,7 +189,7 @@ library package QuantumStatesCollection {
         :>> right = zBasis;
         :>> members = ('|00>', '|01>', '|10>', '|11>');
     }
-    attribute zeroZeroState : QuantumSystemsBase::QuantumState {
+    attribute zeroZeroState : Ontology::QuantumState {
         doc
         /* |00> = |0> tensor |0>: both qubits in the 0 state -- the
          * usual initial state of a two-qubit register. A product
@@ -198,7 +198,7 @@ library package QuantumStatesCollection {
         :>> basis = zzBasis;
         :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute zeroOneState : QuantumSystemsBase::QuantumState {
+    attribute zeroOneState : Ontology::QuantumState {
         doc
         /* |01> = |0> tensor |1>: first qubit 0, second qubit 1. A
          * product (separable) state. Also known as: computational
@@ -206,7 +206,7 @@ library package QuantumStatesCollection {
         :>> basis = zzBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute oneZeroState : QuantumSystemsBase::QuantumState {
+    attribute oneZeroState : Ontology::QuantumState {
         doc
         /* |10> = |1> tensor |0>: first qubit 1, second qubit 0. A
          * product (separable) state. Also known as: computational
@@ -214,7 +214,7 @@ library package QuantumStatesCollection {
         :>> basis = zzBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute oneOneState : QuantumSystemsBase::QuantumState {
+    attribute oneOneState : Ontology::QuantumState {
         doc
         /* |11> = |1> tensor |1>: both qubits in the 1 state. A
          * product (separable) state. Also known as: computational
@@ -222,7 +222,7 @@ library package QuantumStatesCollection {
         :>> basis = zzBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute phiPlusState : QuantumSystemsBase::QuantumState {
+    attribute phiPlusState : Ontology::QuantumState {
         doc
         /* |Phi+> = ( |00> + |11> ) / sqrt(2): maximally entangled;
          * the two qubits always read alike (perfect correlation in
@@ -236,7 +236,7 @@ library package QuantumStatesCollection {
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 /
                            RealFunctions::sqrt(2), 0.0));
     }
-    attribute phiMinusState : QuantumSystemsBase::QuantumState {
+    attribute phiMinusState : Ontology::QuantumState {
         doc
         /* |Phi-> = ( |00> - |11> ) / sqrt(2): maximally entangled;
          * perfect correlation in the computational basis with
@@ -249,7 +249,7 @@ library package QuantumStatesCollection {
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(-1 /
                            RealFunctions::sqrt(2), 0.0));
     }
-    attribute psiPlusState : QuantumSystemsBase::QuantumState {
+    attribute psiPlusState : Ontology::QuantumState {
         doc
         /* |Psi+> = ( |01> + |10> ) / sqrt(2): maximally entangled;
          * the two qubits always read differently (perfect
@@ -262,7 +262,7 @@ library package QuantumStatesCollection {
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(1 /
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute psiMinusState : QuantumSystemsBase::QuantumState {
+    attribute psiMinusState : Ontology::QuantumState {
         doc
         /* |Psi-> = ( |01> - |10> ) / sqrt(2): maximally entangled;
          * perfect anti-correlation in the computational basis with
@@ -278,63 +278,63 @@ library package QuantumStatesCollection {
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(-1 /
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|000>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|000>' : ComplexLinearAlgebra::Vector {
         doc
         /* |000>: (1, 0, 0, 0, 0, 0, 0, 0) in E. Element 1 of
          * zzzBasis. */
         :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                  ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|001>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|001>' : ComplexLinearAlgebra::Vector {
         doc
         /* |001>: (0, 1, 0, 0, 0, 0, 0, 0) in E. Element 2 of
          * zzzBasis. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                  ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|010>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|010>' : ComplexLinearAlgebra::Vector {
         doc
         /* |010>: (0, 0, 1, 0, 0, 0, 0, 0) in E. Element 3 of
          * zzzBasis. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                  ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|011>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|011>' : ComplexLinearAlgebra::Vector {
         doc
         /* |011>: (0, 0, 0, 1, 0, 0, 0, 0) in E. Element 4 of
          * zzzBasis. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0),
                  ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|100>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|100>' : ComplexLinearAlgebra::Vector {
         doc
         /* |100>: (0, 0, 0, 0, 1, 0, 0, 0) in E. Element 5 of
          * zzzBasis. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                  ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|101>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|101>' : ComplexLinearAlgebra::Vector {
         doc
         /* |101>: (0, 0, 0, 0, 0, 1, 0, 0) in E. Element 6 of
          * zzzBasis. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                  ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|110>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|110>' : ComplexLinearAlgebra::Vector {
         doc
         /* |110>: (0, 0, 0, 0, 0, 0, 1, 0) in E. Element 7 of
          * zzzBasis. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                  ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute '|111>' : ComplexLinearAlgebraFunctions::Vector {
+    attribute '|111>' : ComplexLinearAlgebra::Vector {
         doc
         /* |111>: (0, 0, 0, 0, 0, 0, 0, 1) in E. Element 8 of
          * zzzBasis. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                  ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute zzzBasis : QuantumUtilityCollection::TensorBasis {
+    attribute zzzBasis : Utility::TensorBasis {
         doc
         /* Computational basis of three qubits: ('|000>', '|001>', '|010>',
          * '|011>', '|100>', '|101>', '|110>', '|111>') -- zBasis tensored with
@@ -346,7 +346,7 @@ library package QuantumStatesCollection {
         :>> right = zBasis;
         :>> members = ('|000>', '|001>', '|010>', '|011>', '|100>', '|101>', '|110>', '|111>');
     }
-    attribute ghzState : QuantumSystemsBase::QuantumState {
+    attribute ghzState : Ontology::QuantumState {
         doc
         /* |GHZ> = ( |000> + |111> ) / sqrt(2): the
          * Greenberger-Horne-Zeilinger state -- genuine tripartite
@@ -361,7 +361,7 @@ library package QuantumStatesCollection {
                                                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                                                ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0));
     }
-    attribute wState : QuantumSystemsBase::QuantumState {
+    attribute wState : Ontology::QuantumState {
         doc
         /* |W> = ( |001> + |010> + |100> ) / sqrt(3): one excitation
          * shared among three qubits -- genuine tripartite

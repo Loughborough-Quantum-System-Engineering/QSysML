@@ -1,4 +1,4 @@
-library package QuantumSystemsBase {
+library package Ontology {
     doc
     /* The quantum core concepts of ISO/IEC 4879:2024 are modeled in this package, clause 3.2 (quantum physics   background)
      * and clause 3.3 (quantum information), plus the part of clause 3.4 (quantum processing)*/
@@ -28,14 +28,14 @@ library package QuantumSystemsBase {
          * more generally, a density operator (3.2.2) in the complex Hilbert space (3.2.1). */
         attribute basis : Basis;
         attribute coefficients : ScalarValues::Complex [1..*] ordered;
-        attribute superposition = ComplexLinearAlgebraFunctions::isSuperposition(coefficients);
+        attribute superposition = ComplexLinearAlgebra::isSuperposition(coefficients);
         assert constraint hilbertSpace {
-            ComplexLinearAlgebraFunctions::isInHilbertSpace(coefficients, basis)
+            ComplexLinearAlgebra::isInHilbertSpace(coefficients, basis)
         }
         assert constraint canonical {
             /* first nonzero coefficient real-positive (ray
              * convention) -- positional logic is kernel-realized. */
-            ComplexLinearAlgebraFunctions::isCanonical(coefficients)
+            ComplexLinearAlgebra::isCanonical(coefficients)
         }
     }
     abstract item def QuantumSystem {
@@ -53,13 +53,12 @@ library package QuantumSystemsBase {
         doc
         /* Quantum superposition (3.2.8). Complex linear combination of two or more different quantum states.
          * Note 1 (3.2.9): Any quantum state can be written as a linear combination, or quantum superposition, of basis states */
-        attribute componentStates : QuantumUtilityCollection::PureState [2..*] ordered;
+        attribute componentStates : Utility::PureState [2..*] ordered;
         attribute amplitudes : ScalarValues::Complex [2..*] ordered nonunique;
         assert constraint oneAmplitudePerComponent {
             SequenceFunctions::size(amplitudes) == SequenceFunctions::size(componentStates)
         }
     }
-
     abstract attribute def Basis {
         doc
         /* Basis. Set of basis states spanning a Hilbert space, often complete and orthonormal (3.2.9 Note 2).
@@ -68,7 +67,7 @@ library package QuantumSystemsBase {
         attribute basisStates : QuantumState [1..*];
         attribute spannedSpace : HilbertSpace [1];
         attribute dimension : ScalarValues::Integer;
-        attribute members : ComplexLinearAlgebraFunctions::Vector [2..*] ordered;
+        attribute members : ComplexLinearAlgebra::Vector [2..*] ordered;
         assert constraint dimensionMatch {
             doc
             /* size(elements) == dimension -- a basis that
@@ -79,7 +78,7 @@ library package QuantumSystemsBase {
         assert constraint memberCoherent {
             doc /* every element actually lives in the declared dimension. */
             members->ControlFunctions::forAll {
-                in m : ComplexLinearAlgebraFunctions::Vector;
+                in m : ComplexLinearAlgebra::Vector;
                 SequenceFunctions::size(m.c) == dimension
             }
         }
@@ -87,7 +86,7 @@ library package QuantumSystemsBase {
             doc
             /* <m_j|m_k> = delta_jk (orthonormality implies linear independence, so no separate det check). 
              * Algebraic check is kernel-realized. */
-            ComplexLinearAlgebraFunctions::isOrthonormal(members)
+            ComplexLinearAlgebra::isOrthonormal(members)
         }
     }
     abstract attribute def QuantumEntanglement {
@@ -98,7 +97,7 @@ library package QuantumSystemsBase {
     abstract attribute def QuantumOperator :> Operator {
         doc /* Quantum operator (3.2.11). Operator acting on quantum states in Hilbert space. */
         attribute :>> inputSpace : HilbertSpace;
-        attribute operatorMatrix : ComplexLinearAlgebraFunctions::Matrix [1];
+        attribute operatorMatrix : ComplexLinearAlgebra::Matrix [1];
     }
     abstract attribute def Hamiltonian :> QuantumOperator {
         doc
@@ -154,7 +153,7 @@ library package QuantumSystemsBase {
         doc /* Qudit (3.3.4). Quantum system with d basis states, d an integer of at least two. */
         /* d, constant and both constraints are modelling. Basis states typed PureState, since BasisState is a role of Basis. */
         constant attribute d : ScalarValues::Natural [1];
-        constant attribute basisStates : QuantumUtilityCollection::PureState [2..*];
+        constant attribute basisStates : Utility::PureState [2..*];
         assert constraint dAtLeastTwo {
             d >= 2
         }

@@ -1,5 +1,5 @@
-library package QuantumUtilityCollection {
-    public import QuantumSystemsBase::**;
+library package Utility {
+    public import Ontology::**;
     abstract attribute def PureState :> QuantumState {
         doc
         /* Pure state, represented by a complex vector (3.2.7 Note 1, 3.2.11 Note 1).
@@ -20,10 +20,10 @@ library package QuantumUtilityCollection {
     attribute def CompositeQuantumState :> QuantumState {
         doc /* Quantum state with tensor basis or multi qubits basis */
         attribute :>> basis : TensorBasis;
-        attribute EntangledState = ComplexLinearAlgebraFunctions::isEntangledState(theCoefficients = coefficients, theCut = basis);
+        attribute EntangledState = ComplexLinearAlgebra::isEntangledState(theCoefficients = coefficients, theCut = basis);
     }
     attribute def UnitaryOperator :> QuantumOperator {
-        attribute :>> operatorMatrix : ComplexLinearAlgebraFunctions::UnitaryMatrix;
+        attribute :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix;
         attribute subsystemDimensions : ScalarValues::Positive [1..*] ordered;
         /* the factor structure: subsystem k's Hilbert-space dimension,
          * subsystem 1 leftmost in the Kronecker order. One entry = the
@@ -50,7 +50,7 @@ library package QuantumUtilityCollection {
              * by the QuantumState type laws on both ends, but
              * asserted here as the utility's own physics claim.
              * Algebraic check is kernel-realized. */
-            ComplexLinearAlgebraFunctions::stateNormsEqual(outputState, inputState)
+            ComplexLinearAlgebra::stateNormsEqual(outputState, inputState)
         }
     }
     item def Qubit :> Qudit {
@@ -58,7 +58,7 @@ library package QuantumUtilityCollection {
         constant attribute :>> d = 2;
         constant attribute :>> basisStates [2];
         constraint {
-            ComplexLinearAlgebraFunctions::isNormalised(quantumState.coefficients)
+            ComplexLinearAlgebra::isNormalised(quantumState.coefficients)
         }
     }
     item def Qutrit :> Qudit {
@@ -66,7 +66,7 @@ library package QuantumUtilityCollection {
         constant attribute :>> d = 3;
         constant attribute :>> basisStates [3];
         constraint {
-            ComplexLinearAlgebraFunctions::isNormalised(quantumState.coefficients)
+            ComplexLinearAlgebra::isNormalised(quantumState.coefficients)
         }
     }
     attribute def TensorBasis :> Basis {
@@ -76,7 +76,7 @@ library package QuantumUtilityCollection {
          * convention. Position p (1-based) = (i-1) *
          * right.dimension + j: element i of left tensored with
          * element j of right. Produced by
-         * ComplexLinearAlgebraFunctions::tensorBasis. */
+         * ComplexLinearAlgebra::tensorBasis. */
         attribute left : Basis;
         attribute right : Basis;
         assert constraint dimensionLaw {

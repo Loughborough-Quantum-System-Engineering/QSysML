@@ -1,5 +1,5 @@
-library package QuantumMetadata {
-    private import QuantumUtilityCollection::*;
+library package QMetadata {
+    private import Utility::*;
     private import Metaobjects::SemanticMetadata;
     metadata def <quantumSystem> QuantumSystemKeyword :> SemanticMetadata {
         :>> baseType = quantumSystems meta SysML::Usage;
