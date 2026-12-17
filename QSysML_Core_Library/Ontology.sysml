@@ -171,7 +171,7 @@ library package Ontology {
          * existence or extent of unambiguous phase relationships between
          * possible states of a quantum system (3.2.6) */
     }
-    abstract attribute def QuantumInformation {
+    abstract item def QuantumInformation {
         doc
         /* 3.3.1
          * information contained or encoded in a quantum state (3.2.7). */
@@ -181,8 +181,8 @@ library package Ontology {
         doc
         /* 3.3.2
          * representation of information in states of a quantum system (3.2.6) */
+        in item quantumInformation : QuantumInformation;
     }
-    #represents dependency Represent from QuantumEncoding to QuantumInformation;
     abstract item def Qudit :> QuantumSystem {
         doc
         /* 3.3.4

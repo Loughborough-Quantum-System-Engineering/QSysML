@@ -20,7 +20,6 @@ library package QMetadata {
     metadata def <factor> ComplexScalingFactorOf :> Relation;
     metadata def <characterises> Characterises :> Relation;
     metadata def <encoded> EncodedIn :> Relation;
-    metadata def <represents> RepresentsInformationIn :> Relation;
     metadata def <usedToEncode> UsedToEncode :> Relation;
     metadata def <encodedIn> EncodedIn :> Relation;
 }
