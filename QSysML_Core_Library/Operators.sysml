@@ -1,5 +1,25 @@
 library package Operators {
-    attribute identity : Utility::UnitaryOperator {
+
+    attribute def QuantumOperator :> Ontology::QuantumOperator {
+        doc /* Quantum operator (3.2.11). Operator acting on quantum states in Hilbert space. */
+        attribute operatorMatrix : ComplexLinearAlgebra::Matrix [1];
+    }
+
+    attribute def UnitaryOperator :> QuantumOperator {
+        attribute :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix;
+        attribute subsystemDimensions : ScalarValues::Positive [1..*] ordered;
+        /* the factor structure: subsystem k's Hilbert-space dimension,
+         * subsystem 1 leftmost in the Kronecker order. One entry = the
+         * operator acts on one subsystem jointly (no cut recorded);
+         * (2, 2) = two qubit subsystems; (3, 2) = qutrit control,
+         * qubit target. Dimension is multiplicative over the tensor
+         * product, so the product is the operator's dimension. */
+        assert constraint factorsSpanTheSpace {
+            IntegerFunctions::product(subsystemDimensions) == operatorMatrix.dimension
+        }
+    }
+
+    attribute identity : UnitaryOperator {
         doc
         /* I = [[1, 0], [0, 1]] -- columns (|0>, |1>): every state is
          * its own image; the neutral element of composition
@@ -9,16 +29,13 @@ library package Operators {
          * no-operation ('nop') gate. */
         :>> subsystemDimensions = 2;
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
-            }
-            :>> columns = (column1, column2);
+            :>> dimension = 2;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
         }
     }
-    attribute pauliX : Utility::UnitaryOperator {
+    attribute pauliX : UnitaryOperator {
         doc
         /* X = [[0, 1], [1, 0]] -- columns (|1>, |0>): |0> -> |1>,
          * |1> -> |0>, the bit flip. Hermitian (an observable),
@@ -29,16 +46,13 @@ library package Operators {
          * (sigma_1), NOT gate, bit-flip gate, X gate. */
         :>> subsystemDimensions = 2;
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            :>> columns = (column1, column2);
+            :>> dimension = 2;
+            :>> elements = (
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0),
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
         }
     }
-    attribute pauliY : Utility::UnitaryOperator {
+    attribute pauliY : UnitaryOperator {
         doc
         /* Y = [[0, -i], [i, 0]] -- columns (i |1>, -i |0>): |0> -> i |1>,
          * |1> -> -i |0>, a bit flip with a phase flip. Hermitian,
@@ -47,16 +61,13 @@ library package Operators {
          * Y gate. */
         :>> subsystemDimensions = 2;
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 1.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, -1.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            :>> columns = (column1, column2);
+            :>> dimension = 2;
+            :>> elements = (
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, -1.0),
+                ComplexFunctions::rect(0.0, 1.0), ComplexFunctions::rect(0.0, 0.0));
         }
     }
-    attribute pauliZ : Utility::UnitaryOperator {
+    attribute pauliZ : UnitaryOperator {
         doc
         /* Z = [[1, 0], [0, -1]] -- columns (|0>, -|1>): |0> -> |0>,
          * |1> -> -|1>, the phase flip. Hermitian, unitary and its own
@@ -64,16 +75,13 @@ library package Operators {
          * sigma_z (sigma_3), phase-flip gate, Z gate. */
         :>> subsystemDimensions = 2;
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(-1.0, 0.0));
-            }
-            :>> columns = (column1, column2);
+            :>> dimension = 2;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(-1.0, 0.0));
         }
     }
-    attribute hadamard : Utility::UnitaryOperator {
+    attribute hadamard : UnitaryOperator {
         doc
         /* H = (1/sqrt(2)) [[1, 1], [1, -1]] -- columns (|+>, |->):
          * |0> -> |+>, |1> -> |->. Interchanges the z and x basis views
@@ -83,16 +91,13 @@ library package Operators {
          * as: Hadamard gate, Hadamard transform, H gate. */
         :>> subsystemDimensions = 2;
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(-1 / RealFunctions::sqrt(2), 0.0));
-            }
-            :>> columns = (column1, column2);
+            :>> dimension = 2;
+            :>> elements = (
+                ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0),
+                ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(-1 / RealFunctions::sqrt(2), 0.0));
         }
     }
-    attribute phase : Utility::UnitaryOperator {
+    attribute phase : UnitaryOperator {
         doc
         /* S = [[1, 0], [0, i]] -- columns (|0>, i |1>): |1> -> i |1>, a
          * pi/2 phase shift of the 1 state. S . S = Z; its inverse is
@@ -101,16 +106,13 @@ library package Operators {
          * P(pi/2). */
         :>> subsystemDimensions = 2;
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 1.0));
-            }
-            :>> columns = (column1, column2);
+            :>> dimension = 2;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 1.0));
         }
     }
-    attribute piOverEight : Utility::UnitaryOperator {
+    attribute piOverEight : UnitaryOperator {
         doc
         /* T = [[1, 0], [0, e^{i pi/4}]] -- columns (|0>,
          * e^{i pi/4} |1>): |1> -> e^{i pi/4} |1>, a pi/4 phase shift of
@@ -120,16 +122,13 @@ library package Operators {
          * P(pi/4), square root of S. */
         :>> subsystemDimensions = 2;
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::polar(1.0, TrigFunctions::pi / 4.0));
-            }
-            :>> columns = (column1, column2);
+            :>> dimension = 2;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::polar(1.0, TrigFunctions::pi / 4.0));
         }
     }
-    attribute sqrtX : Utility::UnitaryOperator {
+    attribute sqrtX : UnitaryOperator {
         doc
         /* sqrt(X) = 1/2 [[1 + i, 1 - i], [1 - i, 1 + i]] -- columns
          * ((1 + i, 1 - i) / 2, (1 - i, 1 + i) / 2). Its own square is
@@ -137,16 +136,13 @@ library package Operators {
          * SX, square-root of NOT. */
         :>> subsystemDimensions = 2;
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.5, 0.5), ComplexFunctions::rect(0.5, -0.5));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.5, -0.5), ComplexFunctions::rect(0.5, 0.5));
-            }
-            :>> columns = (column1, column2);
+            :>> dimension = 2;
+            :>> elements = (
+                ComplexFunctions::rect(0.5, 0.5), ComplexFunctions::rect(0.5, -0.5),
+                ComplexFunctions::rect(0.5, -0.5), ComplexFunctions::rect(0.5, 0.5));
         }
     }
-    attribute cnot : Utility::UnitaryOperator {
+    attribute cnot : UnitaryOperator {
         doc
         /* Controlled-NOT, control = first qubit, target = second:
          * |00> -> |00>, |01> -> |01>, |10> -> |11>, |11> -> |10> --
@@ -157,22 +153,15 @@ library package Operators {
          * computing). */
         :>> subsystemDimensions = (2, 2);
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column3 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
-            }
-            attribute column4 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            :>> columns = (column1, column2, column3, column4);
+            :>> dimension = 4;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
         }
     }
-    attribute cz : Utility::UnitaryOperator {
+    attribute cz : UnitaryOperator {
         doc
         /* Controlled-Z, control = first qubit: |11> -> -|11>, the
          * three other basis states fixed -- columns (|00>, |01>, |10>,
@@ -182,22 +171,15 @@ library package Operators {
          * controlled-phase gate CP(pi). */
         :>> subsystemDimensions = (2, 2);
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column3 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column4 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(-1.0, 0.0));
-            }
-            :>> columns = (column1, column2, column3, column4);
+            :>> dimension = 4;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(-1.0, 0.0));
         }
     }
-    attribute swap : Utility::UnitaryOperator {
+    attribute swap : UnitaryOperator {
         doc
         /* SWAP: |01> -> |10>, |10> -> |01>, |00> and |11> fixed --
          * columns (|00>, |10>, |01>, |11>). Exchanges the two qubits.
@@ -208,22 +190,15 @@ library package Operators {
          * exchange operator, swap gate. */
         :>> subsystemDimensions = (2, 2);
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column3 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column4 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
-            }
-            :>> columns = (column1, column2, column3, column4);
+            :>> dimension = 4;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
         }
     }
-    attribute iswap : Utility::UnitaryOperator {
+    attribute iswap : UnitaryOperator {
         doc
         /* iSWAP: |01> -> i|10>, |10> -> i|01>, |00> and |11> fixed
          * -- columns (|00>, i |10>, i |01>, |11>). The swap up to a
@@ -232,22 +207,15 @@ library package Operators {
          * iSWAP, imaginary swap, iSWAP gate. */
         :>> subsystemDimensions = (2, 2);
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 1.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column3 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 1.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column4 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
-            }
-            :>> columns = (column1, column2, column3, column4);
+            :>> dimension = 4;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 1.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 1.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
         }
     }
-    attribute sqrtSwap : Utility::UnitaryOperator {
+    attribute sqrtSwap : UnitaryOperator {
         doc
         /* sqrt(SWAP): the identity on |00> and |11>; on the |01>,
          * |10> subspace the block 1/2 [[1 + i, 1 - i], [1 - i, 1 + i]]
@@ -257,22 +225,15 @@ library package Operators {
          * square root of SWAP, sqrt-SWAP gate. */
         :>> subsystemDimensions = (2, 2);
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.5, 0.5), ComplexFunctions::rect(0.5, -0.5), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column3 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.5, -0.5), ComplexFunctions::rect(0.5, 0.5), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column4 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
-            }
-            :>> columns = (column1, column2, column3, column4);
+            :>> dimension = 4;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.5, 0.5), ComplexFunctions::rect(0.5, -0.5), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.5, -0.5), ComplexFunctions::rect(0.5, 0.5), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
         }
     }
-    attribute toffoli : Utility::UnitaryOperator {
+    attribute toffoli : UnitaryOperator {
         doc
         /* Controlled-controlled-NOT, controls = first two qubits,
          * target = third: |110> -> |111>, |111> -> |110>, the six
@@ -283,42 +244,19 @@ library package Operators {
          * CCNOT, CCX, controlled-controlled-X, Toffoli gate. */
         :>> subsystemDimensions = (2, 2, 2);
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column3 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column4 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column5 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column6 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column7 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
-            }
-            attribute column8 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            :>> columns = (column1, column2, column3, column4, column5, column6, column7, column8);
+            :>> dimension = 8;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
         }
     }
-    attribute fredkin : Utility::UnitaryOperator {
+    attribute fredkin : UnitaryOperator {
         doc
         /* Controlled swap, control = first qubit, swapping the
          * second and third: |101> -> |110>, |110> -> |101>, the six
@@ -328,146 +266,105 @@ library package Operators {
          * as: Fredkin, CSWAP, controlled-SWAP, Fredkin gate. */
         :>> subsystemDimensions = (2, 2, 2);
         :>> operatorMatrix : ComplexLinearAlgebra::UnitaryMatrix {
-            attribute column1 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column2 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column3 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column4 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column5 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column6 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column7 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-            }
-            attribute column8 : ComplexLinearAlgebra::Vector {
-                :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
-                         ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
-            }
-            :>> columns = (column1, column2, column3, column4, column5, column6, column7, column8);
+            :>> dimension = 8;
+            :>> elements = (
+                ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
         }
     }
-    attribute zeroProjector : ComplexLinearAlgebra::Matrix {
+    attribute zeroProjector : ComplexLinearAlgebra::HermitianMatrix {
         doc
         /* P0 = |0><0| = [[1, 0], [0, 0]] -- columns ((1, 0), (0, 0)):
          * the projector onto the 0 state, i.e. the measurement
          * operator of outcome 0 in a computational-basis (zBasis)
          * measurement. Hermitian and idempotent (P0 . P0 = P0);
          * zeroProjector + oneProjector = I (completeness). Not
-         * unitary, hence a plain Matrix and not a
+         * unitary, hence a HermitianMatrix and not a
          * Ontology::UnitaryOperator. Also known as: projection
          * operator onto |0>, |0><0|, measurement operator M0. */
-        attribute column1 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-        }
-        attribute column2 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-        }
-        :>> columns = (column1, column2);
+        :>> dimension = 2;
+        :>> elements = (
+            ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+            ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute oneProjector : ComplexLinearAlgebra::Matrix {
+    attribute oneProjector : ComplexLinearAlgebra::HermitianMatrix {
         doc
         /* P1 = |1><1| = [[0, 0], [0, 1]] -- columns ((0, 0), (0, 1)):
          * the projector onto the 1 state, i.e. the measurement
          * operator of outcome 1 in a computational-basis (zBasis)
          * measurement. Hermitian and idempotent. Not unitary, hence
-         * a plain Matrix and not a Ontology::UnitaryOperator. Also
+         * a HermitianMatrix and not a Ontology::UnitaryOperator. Also
          * known as: projection operator onto |1>, |1><1|, measurement
          * operator M1. */
-        attribute column1 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-        }
-        attribute column2 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
-        }
-        :>> columns = (column1, column2);
+        :>> dimension = 2;
+        :>> elements = (
+            ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+            ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute plusProjector : ComplexLinearAlgebra::Matrix {
+    attribute plusProjector : ComplexLinearAlgebra::HermitianMatrix {
         doc
         /* P+ = |+><+| = 1/2 [[1, 1], [1, 1]] -- columns (|+> / sqrt(2),
          * |+> / sqrt(2)): the projector onto |+>, i.e. the measurement
          * operator of outcome + in an xBasis (Hadamard-basis)
          * measurement; hadamard . zeroProjector . hadamard. Hermitian
          * and idempotent; plusProjector + minusProjector = I. Not
-         * unitary, hence a plain Matrix and not a
+         * unitary, hence a HermitianMatrix and not a
          * Ontology::UnitaryOperator. Also known as: projection
          * operator onto |+>, |+><+|. */
-        attribute column1 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.5, 0.0));
-        }
-        attribute column2 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.5, 0.0));
-        }
-        :>> columns = (column1, column2);
+        :>> dimension = 2;
+        :>> elements = (
+            ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.5, 0.0),
+            ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.5, 0.0));
     }
-    attribute minusProjector : ComplexLinearAlgebra::Matrix {
+    attribute minusProjector : ComplexLinearAlgebra::HermitianMatrix {
         doc
         /* P- = |-><-| = 1/2 [[1, -1], [-1, 1]] -- columns
          * (|-> / sqrt(2), -|-> / sqrt(2)): the projector onto |->,
          * i.e. the measurement operator of outcome - in an xBasis
          * measurement; hadamard . oneProjector . hadamard. Hermitian
-         * and idempotent. Not unitary, hence a plain Matrix and not
+         * and idempotent. Not unitary, hence a HermitianMatrix and not
          * a Ontology::UnitaryOperator. Also known as: projection
          * operator onto |->, |-><-|. */
-        attribute column1 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(-0.5, 0.0));
-        }
-        attribute column2 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(-0.5, 0.0), ComplexFunctions::rect(0.5, 0.0));
-        }
-        :>> columns = (column1, column2);
+        :>> dimension = 2;
+        :>> elements = (
+            ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(-0.5, 0.0),
+            ComplexFunctions::rect(-0.5, 0.0), ComplexFunctions::rect(0.5, 0.0));
     }
-    attribute plusIProjector : ComplexLinearAlgebra::Matrix {
+    attribute plusIProjector : ComplexLinearAlgebra::HermitianMatrix {
         doc
         /* P+i = |+i><+i| = 1/2 [[1, -i], [i, 1]] -- columns
          * (|+i> / sqrt(2), -i |+i> / sqrt(2)): the projector onto |+i>,
          * i.e. the measurement operator of outcome +i in a yBasis
          * (circular-basis) measurement. Hermitian and idempotent;
          * plusIProjector + minusIProjector = I (completeness). Not
-         * unitary, hence a plain Matrix and not a
+         * unitary, hence a HermitianMatrix and not a
          * Ontology::UnitaryOperator. Also known as: projection
          * operator onto |+i>, |+i><+i|. */
-        attribute column1 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.0, 0.5));
-        }
-        attribute column2 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.0, -0.5), ComplexFunctions::rect(0.5, 0.0));
-        }
-        :>> columns = (column1, column2);
+        :>> dimension = 2;
+        :>> elements = (
+            ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.0, -0.5),
+            ComplexFunctions::rect(0.0, 0.5), ComplexFunctions::rect(0.5, 0.0));
     }
-    attribute minusIProjector : ComplexLinearAlgebra::Matrix {
+    attribute minusIProjector : ComplexLinearAlgebra::HermitianMatrix {
         doc
         /* P-i = |-i><-i| = 1/2 [[1, i], [-i, 1]] -- columns
          * (|-i> / sqrt(2), i |-i> / sqrt(2)): the projector onto |-i>,
          * i.e. the measurement operator of outcome -i in a yBasis
          * measurement. Hermitian and idempotent. Not unitary,
-         * hence a plain Matrix and not a Ontology::UnitaryOperator.
+         * hence a HermitianMatrix and not a Ontology::UnitaryOperator.
          * Also known as: projection operator onto |-i>, |-i><-i|. */
-        attribute column1 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.0, -0.5));
-        }
-        attribute column2 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.0, 0.5), ComplexFunctions::rect(0.5, 0.0));
-        }
-        :>> columns = (column1, column2);
+        :>> dimension = 2;
+        :>> elements = (
+            ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.0, 0.5),
+            ComplexFunctions::rect(0.0, -0.5), ComplexFunctions::rect(0.5, 0.0));
     }
-    attribute sigmaMinus : ComplexLinearAlgebra::Matrix {
+    attribute sigmaMinus : ComplexLinearAlgebra::SquareMatrix {
         doc
         /* sigma_- = |0><1| = [[0, 1], [0, 0]] -- columns (0, |0>):
          * the lowering operator: sigma_- |1> = |0>, sigma_- |0> = 0
@@ -477,15 +374,12 @@ library package Operators {
          * sigma_- is the jump operator K1 of amplitude damping.
          * Also known as: lowering operator, decay operator, jump
          * operator L (Lindblad), annihilation-style lowering. */
-        attribute column1 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-        }
-        attribute column2 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-        }
-        :>> columns = (column1, column2);
+        :>> dimension = 2;
+        :>> elements = (
+            ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0),
+            ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute sigmaPlus : ComplexLinearAlgebra::Matrix {
+    attribute sigmaPlus : ComplexLinearAlgebra::SquareMatrix {
         doc
         /* sigma_+ = |1><0| = [[0, 0], [1, 0]] -- columns (|1>, 0):
          * the raising operator: sigma_+ |0> = |1>, sigma_+ |1> = 0
@@ -493,13 +387,10 @@ library package Operators {
          * is sigmaMinus); sigma_+ = (X - i Y) / 2, and
          * sigma_+ . sigmaMinus = oneProjector. Also known as:
          * raising operator, excitation operator, sigma_+. */
-        attribute column1 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
-        }
-        attribute column2 : ComplexLinearAlgebra::Vector {
-            :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
-        }
-        :>> columns = (column1, column2);
+        :>> dimension = 2;
+        :>> elements = (
+            ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+            ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
     calc def amplitudeDampingK0 {
         doc
@@ -510,7 +401,7 @@ library package Operators {
          * Kernel-realized at any damping in [0, 1]. Source:
          * Nielsen-Chuang sec 8.3.5. */
         in damping : ScalarValues::Real;
-        return result : ComplexLinearAlgebra::Matrix;
+        return result : ComplexLinearAlgebra::SquareMatrix;
         assert constraint range {
             doc /* damping in [0, 1]. */
             damping >= 0.0 and damping <= 1.0
@@ -523,7 +414,7 @@ library package Operators {
          * the amplitude-damping channel. Kernel-realized at any
          * damping in [0, 1]. Source: Nielsen-Chuang sec 8.3.5. */
         in damping : ScalarValues::Real;
-        return result : ComplexLinearAlgebra::Matrix;
+        return result : ComplexLinearAlgebra::SquareMatrix;
         assert constraint range {
             doc /* damping in [0, 1]. */
             damping >= 0.0 and damping <= 1.0
