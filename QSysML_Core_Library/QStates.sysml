@@ -1,4 +1,165 @@
 library package QStates {
+    /* ---------------- Definitions ---------------- */
+    attribute def Basis :> Ontology::Basis {
+        doc
+        /* Basis. Set of basis states spanning a Hilbert space, often complete and orthonormal (3.2.9 Note 2).
+         * Basis states are Members of a set of quantum states which span the Hilbert space (3.2.9) of a quantum system */
+        /* An example: H and V are basis states of the + basis. D and A are basis states of the × basis. */
+        attribute dimension : ScalarValues::Integer;
+        attribute members : ComplexLinearAlgebra::Vector[2..*] ordered;
+        assert constraint dimensionMatch {
+            doc /* size(elements) == dimension -- a basis that
+                    disagrees with its own declared dimension is
+                    invalid. */
+            SequenceFunctions::size(members) == dimension
+        }
+        assert constraint memberCoherent {
+            doc /* every element actually lives in the declared
+                    dimension. */
+            members->ControlFunctions::forAll { in m : ComplexLinearAlgebra::Vector;
+                SequenceFunctions::size(m.c) == dimension }
+        }
+        assert constraint orthonormal {
+            /* <m_j|m_k> = delta_jk (orthonormality implies linear
+                independence, so no separate det check). Algebraic
+                check is kernel-realized. */
+            ComplexLinearAlgebra::isOrthonormal(members)
+        }
+    }
+
+    attribute def TensorBasis :> Basis {
+        doc
+        /* a basis PROVEN to be the tensor product of its factor
+         * bases -- the subsystem cut is queryable data, not a
+         * convention. factors are in Kronecker order, subsystem 1
+         * leftmost; the same basis may appear more than once
+         * (e.g. zBasis, zBasis), hence nonunique. Member p
+         * (1-based) is the tensor product of one member of each
+         * factor, the last factor's index running fastest.
+         * Produced by ComplexLinearAlgebra::tensorBasis. */
+        attribute factors : Basis [2..*] ordered nonunique;
+        assert constraint dimensionLaw {
+            dimension == IntegerFunctions::product(factors.dimension)
+        }
+    }
+
+    // Hilbert-space calcs: the space spanned by a Basis is C^n in
+    // coordinates, n = basis.dimension (ISO/IEC 4879 3.2.1, 3.2.9).
+    calc def isInHilbertSpace {
+        doc
+        /* Membership: true iff theVector is a vector of the Hilbert
+         * space spanned by theBasis, i.e. it has theBasis.dimension
+         * coordinates. Any vector qualifies (unnormalised, zero, a
+         * difference); see isState for states. */
+        in theVector : ComplexLinearAlgebra::Vector;
+        in theBasis : Basis;
+        return result : ScalarValues::Boolean = theVector.dimension == theBasis.dimension;
+    }
+    calc def isState {
+        doc
+        /* Postulate 1: true iff theVector is a state of the Hilbert
+         * space spanned by theBasis -- a vector of that space with
+         * unit norm. Exact form: <v|v> == 1 (no square root), via
+         * ComplexLinearAlgebra::isNormalised. Global phase is not
+         * checked; pair with isCanonical. */
+        in theVector : ComplexLinearAlgebra::Vector;
+        in theBasis : Basis;
+        return result : ScalarValues::Boolean =
+            isInHilbertSpace(theVector, theBasis) and
+            ComplexLinearAlgebra::isNormalised(theVector.c);
+    }
+    calc def inSameHilbertSpace {
+        doc
+        /* true iff all theVectors have the same number of
+         * coordinates, so that inner products, distances and angles
+         * between them are defined. */
+        in theVectors : ComplexLinearAlgebra::Vector [2..*] ordered nonunique;
+        return result : ScalarValues::Boolean =
+            theVectors->ControlFunctions::forAll { in v : ComplexLinearAlgebra::Vector;
+                v.dimension == (theVectors#(1) as ComplexLinearAlgebra::Vector).dimension };
+    }
+    calc def distance {
+        doc
+        /* d(u, v) = ||u - v||: the distance the inner product
+         * defines (3.2.1). theVectors = (u, v). */
+        in theVectors : ComplexLinearAlgebra::Vector [2] ordered nonunique;
+        return separation : ScalarValues::Real =
+            ComplexLinearAlgebra::norm(ComplexLinearAlgebra::vectorSubtraction(theVectors));
+        assert constraint sameSpace { inSameHilbertSpace(theVectors) }
+    }
+    calc def angle {
+        doc
+        /* arccos(|<u|v>| / (||u|| ||v||)), with
+         * |z| = sqrt(re(complexConjugate(z) * z)): the angle the inner
+         * product defines (3.2.1), for nonzero u and v. The
+         * absolute value makes it blind to global phase, so two
+         * representatives of one state have angle 0.
+         * theVectors = (u, v). */
+        in theVectors : ComplexLinearAlgebra::Vector [2] ordered nonunique;
+        attribute amplitude : ScalarValues::Complex = ComplexLinearAlgebra::innerProduct(
+            theVectors#(1) as ComplexLinearAlgebra::Vector, theVectors#(2) as ComplexLinearAlgebra::Vector);
+        attribute overlap : ScalarValues::Real = RealFunctions::sqrt(
+            ComplexFunctions::re(ComplexLinearAlgebra::complexConjugate(amplitude) * amplitude));
+        attribute lengths : ScalarValues::Real =
+            ComplexLinearAlgebra::norm(theVectors#(1) as ComplexLinearAlgebra::Vector) *
+            ComplexLinearAlgebra::norm(theVectors#(2) as ComplexLinearAlgebra::Vector);
+        return theta : ScalarValues::Real =
+            TrigFunctions::arccos((overlap / lengths) as TrigFunctions::UnitBoundedReal);
+        assert constraint sameSpace { inSameHilbertSpace(theVectors) }
+    }
+    calc def isOrthogonal {
+        doc
+        /* true iff <u|v> == 0: perfectly distinguishable states
+         * (Nielsen-Chuang Box 2.3). theVectors = (u, v). */
+        in theVectors : ComplexLinearAlgebra::Vector [2] ordered nonunique;
+        return result : ScalarValues::Boolean =
+            ComplexLinearAlgebra::innerProduct(
+                theVectors#(1) as ComplexLinearAlgebra::Vector, theVectors#(2) as ComplexLinearAlgebra::Vector)
+            == ComplexFunctions::rect(0.0, 0.0);
+        assert constraint sameSpace { inSameHilbertSpace(theVectors) }
+    }
+    calc def transitionProbability {
+        doc
+        /* |<bra|ket>|^2 = re(complexConjugate(z) * z), z = <bra|ket>:
+         * the Born probability that a system in state
+         * ket is found in state bra by a projective measurement
+         * that includes bra. Both are states of the same space. */
+        in bra : ComplexLinearAlgebra::Vector;
+        in ket : ComplexLinearAlgebra::Vector;
+        attribute amplitude : ScalarValues::Complex = ComplexLinearAlgebra::innerProduct(bra, ket);
+        return probability : ScalarValues::Real =
+            ComplexFunctions::re(ComplexLinearAlgebra::complexConjugate(amplitude) * amplitude);
+        assert constraint sameSpace { inSameHilbertSpace((bra, ket)) }
+    }
+
+    attribute def QuantumState :> Ontology::QuantumState {
+        doc
+        /* description of the state of a quantum system (3.2.6) defining the probability distribution of possible outcomes of any measurement upon it.
+         * A quantum state can be mathematically represented by a vector or,
+         * more generally, a density operator (3.2.2) in the complex Hilbert space (3.2.1). */
+        attribute basis : Basis;
+        attribute coefficients : ScalarValues::Complex [1..*] ordered;
+        attribute superposition = ComplexLinearAlgebra::isSuperposition(coefficients);
+        attribute stateVector : ComplexLinearAlgebra::Vector {
+            doc /* |psi> as a vector: the coefficients are its
+                    coordinates in the orthonormal basis. */
+            :>> c = coefficients;
+        }
+        assert constraint hilbertSpace {
+            doc /* Postulate 1: the state is a unit vector of the
+                    Hilbert space its basis spans. */
+            isState(stateVector, basis)
+        }
+        assert constraint canonical {
+            /* first nonzero coefficient real-positive (ray
+             * convention) -- positional logic is kernel-realized. */
+            ComplexLinearAlgebra::isCanonical(coefficients)
+        }
+    }
+
+    /* ---------------- Single qubit ---------------- */
+    // Hilbert spaces
+    // Coordinate vectors
     attribute '|0>' : ComplexLinearAlgebra::Vector {
         doc
         /* |0> as a coordinate vector: (1, 0) in E. Element 1 of
@@ -43,7 +204,9 @@ library package QStates {
          * see minusIState. */
         :>> c = (ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, -1 / RealFunctions::sqrt(2)));
     }
-    attribute zBasis : Ontology::Basis {
+
+    // Bases
+    attribute zBasis : Basis {
         doc
         /* Computational basis: ('|0>', '|1>') = { |0>, |1> } -- the
          * eigenbasis of the Pauli Z operator (eigenvalues +1, -1).
@@ -55,7 +218,7 @@ library package QStates {
         :>> dimension = 2;
         :>> members = ('|0>', '|1>');
     }
-    attribute xBasis : Ontology::Basis {
+    attribute xBasis : Basis {
         doc
         /* Hadamard basis: ('|+>', '|->') = { |+>, |-> } -- the eigenbasis
          * of the Pauli X operator (eigenvalues +1, -1). Also known
@@ -64,7 +227,7 @@ library package QStates {
         :>> dimension = 2;
         :>> members = ('|+>', '|->');
     }
-    attribute yBasis : Ontology::Basis {
+    attribute yBasis : Basis {
         doc
         /* Circular basis: ('|+i>', '|-i>') = { |+i>, |-i> } -- the
          * eigenbasis of the Pauli Y operator (eigenvalues +1, -1).
@@ -74,7 +237,9 @@ library package QStates {
         :>> dimension = 2;
         :>> members = ('|+i>', '|-i>');
     }
-    attribute zeroState : Ontology::QuantumState {
+
+    // States
+    attribute zeroState : QuantumState {
         doc
         /* |0>: the 0 computational state -- a computational-basis
          * measurement returns 0 with certainty; north pole of the
@@ -86,7 +251,7 @@ library package QStates {
         :>> basis = zBasis;
         :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute oneState : Ontology::QuantumState {
+    attribute oneState : QuantumState {
         doc
         /* |1>: the 1 computational state -- a computational-basis
          * measurement returns 1 with certainty; south pole of the
@@ -98,7 +263,7 @@ library package QStates {
         :>> basis = zBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute plusState : Ontology::QuantumState {
+    attribute plusState : QuantumState {
         doc
         /* |+> = ( |0> + |1> ) / sqrt(2): the equal superposition of
          * the two computational states with no relative phase, +1
@@ -112,7 +277,7 @@ library package QStates {
         :>> basis = xBasis;
         :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute minusState : Ontology::QuantumState {
+    attribute minusState : QuantumState {
         doc
         /* |-> = ( |0> - |1> ) / sqrt(2): the equal superposition
          * with relative phase pi, -1 eigenstate of the Pauli X
@@ -125,7 +290,7 @@ library package QStates {
         :>> basis = xBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute plusIState : Ontology::QuantumState {
+    attribute plusIState : QuantumState {
         doc
         /* |+i> = ( |0> + i|1> ) / sqrt(2): the equal superposition
          * with relative phase +pi/2, +1 eigenstate of the Pauli Y
@@ -138,7 +303,7 @@ library package QStates {
         :>> basis = yBasis;
         :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute minusIState : Ontology::QuantumState {
+    attribute minusIState : QuantumState {
         doc
         /* |-i> = ( |0> - i|1> ) / sqrt(2): the equal superposition
          * with relative phase -pi/2, -1 eigenstate of the Pauli Y
@@ -151,6 +316,10 @@ library package QStates {
         :>> basis = yBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
+
+    /* ---------------- Two qubits ---------------- */
+    // Hilbert spaces
+    // Coordinate vectors
     attribute '|00>' : ComplexLinearAlgebra::Vector {
         doc
         /* |00> = |0> tensor |0>: (1, 0, 0, 0) in E. Element 1 of
@@ -175,21 +344,22 @@ library package QStates {
          * zzBasis; as a state, see oneOneState. */
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute zzBasis : Utility::TensorBasis {
+    // Bases
+    attribute zzBasis : TensorBasis {
         doc
         /* Computational basis of two qubits: ('|00>', '|01>', '|10>', '|11>')
          * = { |00>, |01>, |10>, |11> } in Kronecker order -- the
-         * tensor product of zBasis with itself (left = first
-         * qubit, right = second). The frame of every two-qubit
+         * tensor product of zBasis with itself (factor k =
+         * qubit k). The frame of every two-qubit
          * state below. Also known as: standard basis, Z tensor Z
          * basis. Source: Nielsen-Chuang sec 1.3.5 (composite
          * systems). */
         :>> dimension = 4;
-        :>> left = zBasis;
-        :>> right = zBasis;
+        :>> factors = (zBasis, zBasis);
         :>> members = ('|00>', '|01>', '|10>', '|11>');
     }
-    attribute zeroZeroState : Ontology::QuantumState {
+    // States
+    attribute zeroZeroState : QuantumState {
         doc
         /* |00> = |0> tensor |0>: both qubits in the 0 state -- the
          * usual initial state of a two-qubit register. A product
@@ -198,7 +368,7 @@ library package QStates {
         :>> basis = zzBasis;
         :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute zeroOneState : Ontology::QuantumState {
+    attribute zeroOneState : QuantumState {
         doc
         /* |01> = |0> tensor |1>: first qubit 0, second qubit 1. A
          * product (separable) state. Also known as: computational
@@ -206,7 +376,7 @@ library package QStates {
         :>> basis = zzBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute oneZeroState : Ontology::QuantumState {
+    attribute oneZeroState : QuantumState {
         doc
         /* |10> = |1> tensor |0>: first qubit 1, second qubit 0. A
          * product (separable) state. Also known as: computational
@@ -214,7 +384,7 @@ library package QStates {
         :>> basis = zzBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute oneOneState : Ontology::QuantumState {
+    attribute oneOneState : QuantumState {
         doc
         /* |11> = |1> tensor |1>: both qubits in the 1 state. A
          * product (separable) state. Also known as: computational
@@ -222,7 +392,7 @@ library package QStates {
         :>> basis = zzBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute phiPlusState : Ontology::QuantumState {
+    attribute phiPlusState : QuantumState {
         doc
         /* |Phi+> = ( |00> + |11> ) / sqrt(2): maximally entangled;
          * the two qubits always read alike (perfect correlation in
@@ -236,7 +406,7 @@ library package QStates {
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 /
                            RealFunctions::sqrt(2), 0.0));
     }
-    attribute phiMinusState : Ontology::QuantumState {
+    attribute phiMinusState : QuantumState {
         doc
         /* |Phi-> = ( |00> - |11> ) / sqrt(2): maximally entangled;
          * perfect correlation in the computational basis with
@@ -249,7 +419,7 @@ library package QStates {
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(-1 /
                            RealFunctions::sqrt(2), 0.0));
     }
-    attribute psiPlusState : Ontology::QuantumState {
+    attribute psiPlusState : QuantumState {
         doc
         /* |Psi+> = ( |01> + |10> ) / sqrt(2): maximally entangled;
          * the two qubits always read differently (perfect
@@ -262,7 +432,7 @@ library package QStates {
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(1 /
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute psiMinusState : Ontology::QuantumState {
+    attribute psiMinusState : QuantumState {
         doc
         /* |Psi-> = ( |01> - |10> ) / sqrt(2): maximally entangled;
          * perfect anti-correlation in the computational basis with
@@ -278,6 +448,10 @@ library package QStates {
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(-1 /
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
+
+    /* ---------------- Three qubits ---------------- */
+    // Hilbert spaces
+    // Coordinate vectors
     attribute '|000>' : ComplexLinearAlgebra::Vector {
         doc
         /* |000>: (1, 0, 0, 0, 0, 0, 0, 0) in E. Element 1 of
@@ -334,19 +508,20 @@ library package QStates {
         :>> c = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                  ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute zzzBasis : Utility::TensorBasis {
+    // Bases
+    attribute zzzBasis : TensorBasis {
         doc
         /* Computational basis of three qubits: ('|000>', '|001>', '|010>',
          * '|011>', '|100>', '|101>', '|110>', '|111>') -- zBasis tensored with
-         * itself twice (left = the first two qubits, right = the
-         * third). The frame of the three-qubit states below. Also
+         * itself three times (factor k = qubit k). The frame of the
+         * three-qubit states below. Also
          * known as: standard basis. */
         :>> dimension = 8;
-        :>> left = zzBasis;
-        :>> right = zBasis;
+        :>> factors = (zBasis, zBasis, zBasis);
         :>> members = ('|000>', '|001>', '|010>', '|011>', '|100>', '|101>', '|110>', '|111>');
     }
-    attribute ghzState : Ontology::QuantumState {
+    // States
+    attribute ghzState : QuantumState {
         doc
         /* |GHZ> = ( |000> + |111> ) / sqrt(2): the
          * Greenberger-Horne-Zeilinger state -- genuine tripartite
@@ -361,7 +536,7 @@ library package QStates {
                                                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                                                ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0));
     }
-    attribute wState : Ontology::QuantumState {
+    attribute wState : QuantumState {
         doc
         /* |W> = ( |001> + |010> + |100> ) / sqrt(3): one excitation
          * shared among three qubits -- genuine tripartite
