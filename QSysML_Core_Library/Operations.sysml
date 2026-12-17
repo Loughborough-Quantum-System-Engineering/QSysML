@@ -1,19 +1,57 @@
 library package Operations {
-    calc def UnitaryI :> Utility::ApplyUnitary {
+
+    calc def ApplyQuantumOperator {
+        in attribute operatorMatrix : Operators::QuantumOperator [1];
+        in attribute inputState : QStates::QuantumState [1];
+        return outputState : QStates::QuantumState [1];
+    }
+
+    calc def stateNormsEqual {
+        doc
+        /* true iff the two states carry equal coefficient
+         * norms -- frame-invariant (basis change preserves it).
+         * Realise with normsEqual on the two state vectors. */
+        in firstState : QStates::QuantumState;
+        in secondState : QStates::QuantumState;
+        return result : ScalarValues::Boolean;
+    }
+
+    calc def ApplyUnitary :> ApplyQuantumOperator {
+        doc
+        /* the unitary refinement: op is a
+         * UnitaryOperator, so the state's norm is
+         * preserved and -- by the contract default -- the result
+         * is expressed in the input state's own frame. Adds
+         * sameFrame and normPreserved to the inherited
+         * domainCoherent. Kernel-realized. */
+        in attribute :>> operatorMatrix : Operators::UnitaryOperator;
+        assert constraint normPreserved {
+            doc
+            /* the evolution postulate, stated explicitly; implied
+             * by the QuantumState type laws on both ends, but
+             * asserted here as the utility's own physics claim.
+             * Algebraic check is kernel-realized. */
+            stateNormsEqual(outputState, inputState)
+        }
+    }
+
+
+
+    calc def UnitaryI :> ApplyUnitary {
         doc
         /* the identity action: OutputQuantumState IS
          * InitialQuantumState (I . psi = psi) -- the neutral
          * action of the series. */
         in attribute :>> operatorMatrix = Operators::identity;
     }
-    calc def UnitaryX :> Utility::ApplyUnitary {
+    calc def UnitaryX :> ApplyUnitary {
         doc
         /* the Pauli X action -- the bit flip: |0> -> |1>,
          * |1> -> |0>; |+> and |-> are its eigenstates (eigenvalues
          * +1, -1). */
         in attribute :>> operatorMatrix = Operators::pauliX;
     }
-    calc def UnitaryY :> Utility::ApplyUnitary {
+    calc def UnitaryY :> ApplyUnitary {
         doc
         /* the Pauli Y action -- the bit flip with a phase:
          * |0> -> i|1>, |1> -> -i|0> (the bit flip up to a global
@@ -21,13 +59,13 @@ library package Operations {
          * +1, -1). */
         in attribute :>> operatorMatrix = Operators::pauliY;
     }
-    calc def UnitaryZ :> Utility::ApplyUnitary {
+    calc def UnitaryZ :> ApplyUnitary {
         doc
         /* the Pauli Z action -- the phase flip: |0> -> |0>,
          * |1> -> -|1>; swaps plusState and minusState. */
         in attribute :>> operatorMatrix = Operators::pauliZ;
     }
-    calc def UnitaryH :> Utility::ApplyUnitary {
+    calc def UnitaryH :> ApplyUnitary {
         doc
         /* the Hadamard action: |0> -> |+>, |1> -> |->,
          * |+> -> |0>, |-> -> |1> -- interchanges the z and x basis
@@ -35,26 +73,26 @@ library package Operations {
          * QuantumStates::plusState). */
         in attribute :>> operatorMatrix = Operators::hadamard;
     }
-    calc def UnitaryS :> Utility::ApplyUnitary {
+    calc def UnitaryS :> ApplyUnitary {
         doc
         /* the phase action: |1> gains phase pi/2 (|0> fixed):
          * |+> -> |+i>, |-> -> |-i>. S . S is the Pauli Z action. */
         in attribute :>> operatorMatrix = Operators::phase;
     }
-    calc def UnitaryT :> Utility::ApplyUnitary {
+    calc def UnitaryT :> ApplyUnitary {
         doc
         /* the pi/8 action: |1> gains phase pi/4 (|0> fixed).
          * T . T is the phase action; the Clifford gates plus T are
          * universal for quantum computation. */
         in attribute :>> operatorMatrix = Operators::piOverEight;
     }
-    calc def UnitarySqrtX :> Utility::ApplyUnitary {
+    calc def UnitarySqrtX :> ApplyUnitary {
         doc
         /* the square root of NOT: applied twice, the Pauli X
          * action. */
         in attribute :>> operatorMatrix = Operators::sqrtX;
     }
-    calc def UnitaryCNOT :> Utility::ApplyUnitary {
+    calc def UnitaryCNOT :> ApplyUnitary {
         doc
         /* the controlled-NOT action, control = first qubit:
          * |00> and |01> fixed, |10> -> |11>, |11> -> |10> --
@@ -64,7 +102,7 @@ library package Operations {
          * in QuantumStates::zzBasis). */
         in attribute :>> operatorMatrix = Operators::cnot;
     }
-    calc def UnitaryCZ :> Utility::ApplyUnitary {
+    calc def UnitaryCZ :> ApplyUnitary {
         doc
         /* the controlled-Z action, control = first qubit:
          * |11> -> -|11>, the other computational states fixed;
@@ -72,27 +110,27 @@ library package Operations {
          * two-qubit state. */
         in attribute :>> operatorMatrix = Operators::cz;
     }
-    calc def UnitarySWAP :> Utility::ApplyUnitary {
+    calc def UnitarySWAP :> ApplyUnitary {
         doc
         /* the exchange action: |01> -> |10>, |10> -> |01>,
          * |00> and |11> fixed. InitialQuantumState is a two-qubit
          * state. */
         in attribute :>> operatorMatrix = Operators::swap;
     }
-    calc def UnitaryISWAP :> Utility::ApplyUnitary {
+    calc def UnitaryISWAP :> ApplyUnitary {
         doc
         /* the swap-with-phase action: |01> -> i|10>,
          * |10> -> i|01>, |00> and |11> fixed.
          * InitialQuantumState is a two-qubit state. */
         in attribute :>> operatorMatrix = Operators::iswap;
     }
-    calc def UnitarySqrtSWAP :> Utility::ApplyUnitary {
+    calc def UnitarySqrtSWAP :> ApplyUnitary {
         doc
         /* the square root of the exchange: applied twice, the
          * swap action. InitialQuantumState is a two-qubit state. */
         in attribute :>> operatorMatrix = Operators::sqrtSwap;
     }
-    calc def UnitaryToffoli :> Utility::ApplyUnitary {
+    calc def UnitaryToffoli :> ApplyUnitary {
         doc
         /* the controlled-controlled-NOT action, controls = the
          * first two qubits: |110> -> |111>, |111> -> |110>, the
@@ -101,7 +139,7 @@ library package Operations {
          * in QuantumStates::zzzBasis). */
         in attribute :>> operatorMatrix = Operators::toffoli;
     }
-    calc def UnitaryFredkin :> Utility::ApplyUnitary {
+    calc def UnitaryFredkin :> ApplyUnitary {
         doc
         /* the controlled exchange action, control = first qubit:
          * |101> -> |110>, |110> -> |101>, the six other
@@ -123,8 +161,8 @@ library package Operations {
          * like any other, which is the point: every utility
          * consumes a single InitialQuantumState.
          * Kernel-realized. */
-        in subsystemStates : Ontology::QuantumState [2..*] ordered;
-        return JointQuantumState : Ontology::QuantumState;
+        in subsystemStates : QStates::QuantumState [2..*] ordered;
+        return JointQuantumState : QStates::QuantumState;
         assert constraint dimensionProduct {
             doc
             /* dimension is multiplicative over the tensor
@@ -137,7 +175,7 @@ library package Operations {
              * joint norm is multiplicative. Algebraic check is
              * kernel-realized. */
             subsystemStates->ControlFunctions::forAll {
-                in s : Ontology::QuantumState;
+                in s : QStates::QuantumState;
                 ComplexLinearAlgebra::isNormalised(s.coefficients)
             }
         }
@@ -157,7 +195,7 @@ library package Operations {
          * contract; the flow adds the output law below.
          * Engine-realized step by step (realize_flow,
          * HQS-038). */
-        return OutputQuantumState : Ontology::QuantumState;
+        return OutputQuantumState : QStates::QuantumState;
         assert constraint outputNormalised {
             doc
             /* the flow's own physics claim: the output satisfies
@@ -175,17 +213,17 @@ library package Operations {
          * projectors[k], 1-based); `outcome` names the observed
          * one. The post-measurement state is the
          * SelectiveMeasurement calc. Kernel-realized. */
-        attribute projectors : ComplexLinearAlgebra::Matrix [2..*] ordered;
+        attribute projectors : ComplexLinearAlgebra::HermitianMatrix [2..*] ordered;
         in outcome : ScalarValues::Integer;
-        in InitialQuantumState : Ontology::QuantumState;
+        in InitialQuantumState : QStates::QuantumState;
         return MeasurementProbability : ScalarValues::Real;
         assert constraint domainCoherent {
             doc
             /* every projector of the set acts on exactly the
              * state's space. */
             projectors->ControlFunctions::forAll {
-                in p : ComplexLinearAlgebra::Matrix;
-                SequenceFunctions::size(p.columns) == InitialQuantumState.basis.dimension
+                in p : ComplexLinearAlgebra::HermitianMatrix;
+                p.dimension == InitialQuantumState.basis.dimension
             }
         }
         assert constraint outcomeInRange {
@@ -207,17 +245,17 @@ library package Operations {
          * normalised as the QuantumState laws require (p_outcome
          * is the Measurement calc's result). Same outcome set and
          * contract as Measurement. Kernel-realized. */
-        attribute projectors : ComplexLinearAlgebra::Matrix [2..*] ordered;
+        attribute projectors : ComplexLinearAlgebra::HermitianMatrix [2..*] ordered;
         in outcome : ScalarValues::Integer;
-        in InitialQuantumState : Ontology::QuantumState;
-        return OutputQuantumState : Ontology::QuantumState;
+        in InitialQuantumState : QStates::QuantumState;
+        return OutputQuantumState : QStates::QuantumState;
         assert constraint domainCoherent {
             doc
             /* every projector of the set acts on exactly the
              * state's space. */
             projectors->ControlFunctions::forAll {
-                in p : ComplexLinearAlgebra::Matrix;
-                SequenceFunctions::size(p.columns) == InitialQuantumState.basis.dimension
+                in p : ComplexLinearAlgebra::HermitianMatrix;
+                p.dimension == InitialQuantumState.basis.dimension
             }
         }
         assert constraint outcomeInRange {
