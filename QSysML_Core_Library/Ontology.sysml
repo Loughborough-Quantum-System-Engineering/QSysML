@@ -1,159 +1,185 @@
 library package Ontology {
+    private import QMetadata::*;
     doc
-    /* The quantum core concepts of ISO/IEC 4879:2024 are modeled in this package, clause 3.2 (quantum physics   background)
-     * and clause 3.3 (quantum information), plus the part of clause 3.4 (quantum processing)*/
-    /* Modelling Decisions are added to the paper: attribute def for descriptions, properties and mathematical
-     * entities (SysML 7.7.1, KerML 7.4.2), item def for quantum systems (SysML 7.10.1), action def for
-     * processes (SysML 7.17.1), allocation def for realisation by a carrier system (SysML 7.15.1).
-     * All definitions are abstract, so instances also belong to a concrete specialising definition or usage (SysML 7.6.2). */
+    /* Ontology Package has the terms of ISO/IEC 4879:2024, clauses 3.2 and 3.3.
+     * doc used in the terms as a reference: clause number, then the definition exactly as in the standard.
+     * A relation stated by the definition is a dependency with a keyword. */
+    /* ---------------- 3.2 Quantum physics background ---------------- */
     abstract attribute def HilbertSpace {
         doc
-        /* Hilbert space: vector space equipped with an inner product operation which allows distances, angles and vector norms to be defined,
-         * the space of quantum states (3.2.7) of a quantum system (3.2.6) is described by a complex Hilbert space, referred to as the state space.
-         * Note 2 to entry: All possible quantum states can be represented as operators (3.2.2) on the quantum system’s Hilbert space. */
+        /* 3.2.1
+         * vector space equipped with an inner product operation which allows
+         * distances, angles and vector norms to be defined */
     }
     abstract attribute def Operator {
         doc
-        /* operator: mathematical entity that transforms the elements of an input space to the elements of an output space
-         * Note 1 to entry: In quantum physics (3.2.3), simple operators can be mathematically represented by a matrix that
-         * acts via matrix multiplication on vectors in a Hilbert space (3.2.1). */
-        /* The operator stays an attribute def, and the gate (action def) takes it as an input. */
-        attribute inputSpace [1];
-        attribute outputSpace [1];
+        /* 3.2.2
+         * mathematical entity that transforms the elements of an input space
+         * to the elements of an output space */
     }
-    abstract attribute def QuantumState {
+    abstract attribute def QuantumPhysics {
         doc
-        /* description of the state of a quantum system (3.2.6) defining the probability distribution of possible outcomes of any measurement upon it.
-         * A quantum state can be mathematically represented by a vector or,
-         * more generally, a density operator (3.2.2) in the complex Hilbert space (3.2.1). */
-        attribute basis : Basis;
-        attribute coefficients : ScalarValues::Complex [1..*] ordered;
-        attribute superposition = ComplexLinearAlgebra::isSuperposition(coefficients);
-        assert constraint hilbertSpace {
-            ComplexLinearAlgebra::isInHilbertSpace(coefficients, basis)
-        }
-        assert constraint canonical {
-            /* first nonzero coefficient real-positive (ray
-             * convention) -- positional logic is kernel-realized. */
-            ComplexLinearAlgebra::isCanonical(coefficients)
-        }
+        /* 3.2.3
+         * fundamental theory of physics, in which physical properties of
+         * systems are completely determined by vectors in a complex Hilbert
+         * space (3.2.1) whose dynamics are determined by specific types of
+         * linear transformations on that space */
     }
+    alias QuantumMechanics for QuantumPhysics;
     abstract item def QuantumSystem {
         doc
-        /* Quantum system (3.2.6). System whose properties are determined by the laws of quantum physics and cannot be completely
-         * described by just the laws of classical physics. */
-        /* An application can still specialise it with a part def, because every part definition is an item definition (SysML 7.11.1).
-         * Any feature not marked constant can have a different value at each moment (SysML 7.9.2).
-         * So each one describes the system at a point in time. Only stateSpace is fixed. */
-        constant attribute stateSpace : HilbertSpace [1];
+        /* 3.2.6
+         * system whose properties are determined by the laws of quantum physics
+         * (3.2.3), and cannot be completely described by just the laws of
+         * classical physics. The stateSpace: "the Hilbert space of a quantum system" (3.2.9).
+         * The quantumState: "the state of a quantum system" (3.2.7). */
         attribute quantumState : QuantumState [1];
-        attribute hamiltonian : Hamiltonian [0..1];
     }
-    abstract attribute def QuantumSuperposition {
+    #determined dependency DeterminedBy from QuantumSystem to QuantumPhysics;
+    abstract attribute def QuantumState {
         doc
-        /* Quantum superposition (3.2.8). Complex linear combination of two or more different quantum states.
-         * Note 1 (3.2.9): Any quantum state can be written as a linear combination, or quantum superposition, of basis states */
-        attribute componentStates : Utility::PureState [2..*] ordered;
-        attribute amplitudes : ScalarValues::Complex [2..*] ordered nonunique;
-        assert constraint oneAmplitudePerComponent {
-            SequenceFunctions::size(amplitudes) == SequenceFunctions::size(componentStates)
+        /* 3.2.7
+         * description of the state of a quantum system (3.2.6) defining the
+         * probability distribution of possible outcomes of any measurement
+         * upon it */
+        attribute <P> ProbabilityDistribution : ScalarValues::Real [1..*] ordered nonunique;
+        assert constraint validProbabilityDistribution {
+            P >= 0.0 and P <= 1.0 and NumericalFunctions::sum(P) == 1.0
         }
     }
-    abstract attribute def Basis {
-        doc
-        /* Basis. Set of basis states spanning a Hilbert space, often complete and orthonormal (3.2.9 Note 2).
-         * Basis states are Members of a set of quantum states which span the Hilbert space (3.2.9) of a quantum system */
-        /* An example: H and V are basis states of the + basis. D and A are basis states of the × basis. */
-        attribute basisStates : QuantumState [1..*];
-        attribute spannedSpace : HilbertSpace [1];
-        attribute dimension : ScalarValues::Integer;
-        attribute members : ComplexLinearAlgebra::Vector [2..*] ordered;
-        assert constraint dimensionMatch {
-            doc
-            /* size(elements) == dimension -- a basis that
-             * disagrees with its own declared dimension is
-             * invalid. */
-            SequenceFunctions::size(members) == dimension
-        }
-        assert constraint memberCoherent {
-            doc /* every element actually lives in the declared dimension. */
-            members->ControlFunctions::forAll {
-                in m : ComplexLinearAlgebra::Vector;
-                SequenceFunctions::size(m.c) == dimension
-            }
-        }
-        assert constraint orthonormal {
-            doc
-            /* <m_j|m_k> = delta_jk (orthonormality implies linear independence, so no separate det check). 
-             * Algebraic check is kernel-realized. */
-            ComplexLinearAlgebra::isOrthonormal(members)
-        }
-    }
-    abstract attribute def QuantumEntanglement {
-        doc
-        /* Property of the quantum state within a joint quantum system, consisting of at least two subsystems,
-         * for which the quantum state cannot be described by independent characteristics of its constituents (3.2.10). */
-    }
-    abstract attribute def QuantumOperator :> Operator {
-        doc /* Quantum operator (3.2.11). Operator acting on quantum states in Hilbert space. */
-        attribute :>> inputSpace : HilbertSpace;
-        attribute operatorMatrix : ComplexLinearAlgebra::Matrix [1];
-    }
-    abstract attribute def Hamiltonian :> QuantumOperator {
-        doc
-        /* Hamiltonian (3.2.12). Quantum operator that governs the coherent evolution of a quantum system,
-         * usually associated with its total energy. */
-    }
-    abstract attribute def Eigenspace :> HilbertSpace {
-        doc
-        /* Eigenspace (3.2.15). Hilbert space spanned by a set of eigenstates that share the same eigenvalue.
-         * Eigenstate (3.2.13): quantum state left unchanged by the action of a quantum operator, except for a complex scaling factor */
-    }
-    abstract attribute def QuantumCoherence {
-        doc /* Quantum coherence (3.2.18). Existence or extent of unambiguous phase relationships between possible states of a quantum system. */
-    }
+    #describesStateOf dependency DescribesStateOf from QuantumState to QuantumSystem;
+    #representedIn dependency RepresentedIn from QuantumState to HilbertSpace;
     abstract attribute def WaveFunction {
         doc
-        /* A quantum (3.2.4) wave-function is the mathematical representation of a quantum state in a particular
-         * basis of the Hilbert space. Wave-functions are often defined over continuous parameters, such as position,
-         * momentum and phase. (3.2.7 Note 2) */
-        attribute representedState : QuantumState [1];
-        attribute basis : Basis [1];
+        /* 3.2.7
+         * Note 2 to entry: A quantum (3.2.4) wave-function is the mathematical
+         * representation of a quantum state in a particular basis of the
+         * Hilbert space. */
     }
+    #mathematicallyRepresents dependency MathematicallyRepresents from WaveFunction to QuantumState;
+    abstract attribute def QuantumSuperposition {
+        doc
+        /* 3.2.8
+         * complex linear combination of two or more different quantum states
+         * (3.2.7) */
+        attribute combinedStates : QuantumState [2..*];
+    }
+    #combines dependency Combines from QuantumSuperposition to QuantumState;
+    abstract attribute def SuperpositionedState :> QuantumState;
+    abstract attribute def BasisState :> QuantumState {
+        doc
+        /* 3.2.9
+         * members of a set of quantum states (3.2.7) which span the Hilbert
+         * space (3.2.1) of a quantum system (3.2.6) */
+        doc
+        /* 3.2.9
+         * Note 2 to entry: A set of basis states is often chosen to be
+         * complete and orthonormal. That is, the set spans the entire
+         * Hilbert space, and individual elements are orthogonal and
+         * normalised to length 1. */
+        /* Kind of QuantumState: a member of a set of quantum states is a
+         * quantum state. */
+    }
+    abstract attribute def Basis {
+        /* It is the "a set of basis states" in Note 2. */
+    }
+    #spans dependency SpansIn from Basis to HilbertSpace;
+    abstract attribute def QuantumEntanglement {
+        doc
+        /* 3.2.10
+         * property of a quantum state (3.2.7) within a joint quantum system
+         * (3.2.6), consisting of at least two subsystems, for which the quantum
+         * state cannot be described in terms of independent characteristics of
+         * its individual constituents */
+    }
+    #propertyOf dependency PropertyOf from QuantumEntanglement to QuantumState;
+    #describedIn dependency DescribedInJointSystemAs from QuantumState to EntangledState;
+    abstract attribute def EntangledState :> QuantumState {
+        attribute entanglement : QuantumEntanglement;
+    }
+    abstract item def JointQuantumSystem :> QuantumSystem {
+        doc
+        /* "a joint quantum system (3.2.6), consisting of at least two subsystems,  
+         * for which the quantum state cannot be described in terms of independent characteristics of
+         * its individual constituents */
+        ref item subsystems : QuantumSystem [2..*];
+    }
+    abstract attribute def QuantumOperator :> Operator {
+        doc
+        /* 3.2.11
+         * operator (3.2.2) that acts on quantum states (3.2.7) in Hilbert space
+         * (3.2.1) */
+    }
+    #actsOn dependency quantumOperatorActsOn from QuantumOperator to QuantumState;
+    abstract attribute def Hamiltonian :> QuantumOperator {
+        doc
+        /* 3.2.12
+         * <quantum physics>quantum operator (3.2.11) which determines the
+         * coherent evolution of a quantum system (3.2.6) */
+    }
+    #determinesEvolutionOf dependency hamiltonianDeterminesEvolutionOf from Hamiltonian to QuantumSystem;
+    abstract attribute def Eigenstate :> QuantumState {
+        doc
+        /* 3.2.13
+         * <quantum physics>quantum state (3.2.7) left unchanged by the action of
+         * a quantum operator (3.2.11), except for a complex scaling factor */
+    }
+    #leftUnchangedBy dependency eigenstateLeftUnchangedBy from Eigenstate to QuantumOperator;
+    abstract attribute def Eigenvalue {
+        doc
+        /* 3.2.14
+         * <quantum physics>complex scaling factor corresponding to the
+         * eigenstate (3.2.13) of a quantum operator (3.2.11) */
+    }
+    #correspondingTo dependency eigenvalueCorrespondingTo from Eigenvalue to Eigenstate;
+    abstract attribute def Eigenspace :> HilbertSpace {
+        doc
+        /* 3.2.15
+         * <quantum physics>Hilbert space (3.2.1) spanned by a set of eigenstates
+         * (3.2.13) that share the same eigenvalue (3.2.14) */
+    }
+    #spannedBy dependency eigenspaceSpannedBy from Eigenspace to Eigenstate;
     abstract action def QuantumMeasurement {
         doc
-        /* Quantum measurement (3.2.16). Process that outputs a physical property of a quantum state,
-         * Quantum Measurement usually involves interaction with a meter system which encodes the output of the physical property. */
+        /* 3.2.16
+         * process that outputs a physical property of a quantum state (3.2.7) */
+        /* physicalProperty: "outputs a physical property".
+         * meterSystem: Note 1 to entry, "usually", hence [0..1].
+         * measuredSystem: from the earlier model, not in the definition. */
         in item measuredSystem : QuantumSystem [1];
-        out attribute physicalProperty [1] {
-            /* Type left open for applications to redefine. */
-        }
-        ref item meterSystem [0..1] {
-            doc /* Meter system (Note 1). */
-        }
+        out attribute physicalProperty [1];
+        ref item meterSystem [0..1];
     }
-    abstract attribute def QuantumInformation {
-        doc /* Quantum information (3.3.1). Information contained or encoded in a quantum state. */
-        attribute carrierState : QuantumState [1];
-    }
-    abstract attribute def QuantumEncoding {
-        doc /* Quantum encoding (3.3.2). Representation of information in states of a quantum system. */
-        attribute information [1];
-        attribute codeStates : QuantumState [1..*];
-    }
-    abstract attribute def LogicalOperator :> QuantumOperator {
+    action def ProjectiveMeasurement :> QuantumMeasurement;
+    #outputsPropertyOf dependency quantumMeasurementOutputsPropertyOf from QuantumMeasurement to QuantumState;
+    abstract attribute def QuantumCoherence {
         doc
-        /* logical operator (3.3.9)
-         * <quantum computing> canonical quantum operator (3.2.11) defined relative to logical qubit (3.3.7) or
-         * logical qudit (3.3.8) basis states (3.2.9)
-         * Note 1 to entry: For example, standard logical operators for a single qubit (3.3.3) are the logical X
-         * (bit-flip) and logical Z (phase-flip) quantum gates (3.4.2). */
+        /* 3.2.18
+         * existence or extent of unambiguous phase relationships between
+         * possible states of a quantum system (3.2.6) */
     }
+    #characterises dependency quantumCoherenceCharacterises from QuantumCoherence to QuantumSystem;
+    abstract attribute def QuantumInformation {
+        doc
+        /* 3.3.1
+         * information contained or encoded in a quantum state (3.2.7). */
+    }
+    #containedIn dependency quantumInformationContainedIn from QuantumInformation to QuantumState;
+    abstract action def QuantumEncoding {
+        doc
+        /* 3.3.2
+         * representation of information in states of a quantum system (3.2.6) */
+    }
+    #representsInformationIn dependency quantumEncodingRepresentsInformationIn from QuantumEncoding to QuantumSystem;
     abstract item def Qudit :> QuantumSystem {
-        doc /* Qudit (3.3.4). Quantum system with d basis states, d an integer of at least two. */
-        /* d, constant and both constraints are modelling. Basis states typed PureState, since BasisState is a role of Basis. */
-        constant attribute d : ScalarValues::Natural [1];
-        constant attribute basisStates : Utility::PureState [2..*];
+        doc
+        /* 3.3.4
+         * quantum system (3.2.6) with d basis states (3.2.9) where d is an
+         * integer greater than or equal to two */
+        /* d and basisStates carry "with d basis states": a number needs a
+         * feature. The letter d is to be confirmed against the original. */
+        constant attribute d : ScalarValues::Integer [1];
+        constant attribute basisStates : BasisState [2..*];
         assert constraint dAtLeastTwo {
             d >= 2
         }
@@ -161,21 +187,58 @@ library package Ontology {
             SequenceFunctions::size(basisStates) == d
         }
     }
-    abstract item def PhysicalQudit :> QuantumSystem {
-        doc /* Physical qudit (3.3.6). Individual tangible quantum system used to encode the d basis states of a qudit. */
+    abstract item def Qubit :> Qudit {
+        doc
+        /* 3.3.3
+         * quantum system (3.2.6) with two basis states (3.2.9) */
+        /* Kind of Qudit: 3.3.4, Note 5 to entry. */
+        constant attribute :>> d = 2;
+        constant attribute :>> basisStates [2];
     }
-    abstract item def PhysicalQubit :> PhysicalQudit {
-        doc /* Physical qubit (3.3.5). Tangible quantum system used to encode the two basis states of a qubit. */
+    abstract item def PhysicalQubit :> Qubit {
+        doc
+        /* 3.3.5
+         * individual tangible quantum system (3.2.6) that is used to encode the
+         * two basis states (3.2.9) of a qubit (3.3.3), or one qubit of quantum
+         * information (3.3.1) */
     }
-    allocation def PhysicalQuditEncoding {
-        doc /* No ISO term. Realises "used to encode" in 3.3.6. */
-        /* Allocation, since the physical qudit realises the qudit (SysML 7.15.1). Each physical qudit encodes at most one qudit. */
-        end [0..1] item qudit : Qudit;
-        end [0..1] item physicalQudit : PhysicalQudit;
+    #usedToEncode dependency physicalQubitUsedToEncode from PhysicalQubit to BasisState, Qubit, QuantumInformation;
+    abstract item def PhysicalQudit :> Qudit {
+        doc
+        /* 3.3.6
+         * individual tangible quantum system (3.2.6) that is used to encode the
+         * multiple (d) basis states (3.2.9) of a qudit (3.3.4) or one qudit of
+         * quantum information (3.3.1) */
     }
-    abstract calc def ApplyQuantumOperator {
-        in attribute operatorMatrix : QuantumOperator [1];
-        in attribute inputState : QuantumState [1];
-        return outputState;
+    #usedToEncode dependency physicalQuditUsedToEncode from PhysicalQudit to BasisState, Qudit, QuantumInformation;
+    abstract item def LogicalQubit :> Qubit {
+        doc
+        /* 3.3.7
+         * qubit (3.3.3) encoded in a joint two-dimensional eigenspace (3.2.15)
+         * of one or more symmetry operators (3.2.2) defined with a larger
+         * physical Hilbert space (3.2.1) */
+    }
+    #encodedIn dependency logicalQubitEncodedIn from LogicalQubit to Eigenspace;
+    abstract item def LogicalQudit :> Qudit {
+        doc
+        /* 3.3.8
+         * qudit (3.3.4) encoded in a joint d-dimensional eigenspace (3.2.15) of
+         * one or more symmetry operators (3.2.2) defined within a larger
+         * physical Hilbert space (3.2.1) */
+    }
+    #encodedIn dependency logicalQuditEncodedIn from LogicalQudit to Eigenspace;
+    abstract attribute def LogicalOperator :> QuantumOperator {
+        doc
+        /* 3.3.9
+         * <quantum computing>canonical quantum operator (3.2.11) defined
+         * relative to logical qubit (3.3.7) or logical qudit (3.3.8) basis
+         * states (3.2.9) */
+    }
+    #definedRelativeTo dependency logicalOperatorDefinedRelativeTo from LogicalOperator to LogicalQubit, LogicalQudit, BasisState;
+}
+package OntologyViews {
+    private import StandardViewDefinitions::*;
+    view termsAndRelations : GeneralView {
+        expose Ontology::*;
     }
 }
