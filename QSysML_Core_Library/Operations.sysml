@@ -4,16 +4,33 @@ library package Operations {
         in attribute operatorMatrix : Operators::QuantumOperator [1];
         in attribute inputState : QStates::QuantumState [1];
         return outputState : QStates::QuantumState [1];
+        assert constraint domainCoherent {
+            doc /* the operator acts on the state's space. */
+            operatorMatrix.operatorMatrix.rowCount == inputState.basis.dimension
+        }
+        assert constraint sameBasis {
+            doc /* the result is written in the input state's basis. */
+            outputState.basis == inputState.basis
+        }
+        assert constraint evolution {
+            doc
+            /* |psi'> = A |psi>, with A rewritten in the state's basis
+             * (QStates::inBasis, B-dagger A B). */
+            outputState.stateVector == ComplexLinearAlgebra::matrixVectorMultiplication(
+                QStates::inBasis(operatorMatrix.operatorMatrix as ComplexLinearAlgebra::SquareMatrix, inputState.basis),
+                inputState.stateVector)
+        }
     }
 
     calc def stateNormsEqual {
         doc
         /* true iff the two states carry equal coefficient
          * norms -- frame-invariant (basis change preserves it).
-         * Realise with normsEqual on the two state vectors. */
+         * Realised with normsEqual on the two state vectors. */
         in firstState : QStates::QuantumState;
         in secondState : QStates::QuantumState;
-        return result : ScalarValues::Boolean;
+        return result : ScalarValues::Boolean =
+            ComplexLinearAlgebra::normsEqual((firstState.stateVector, secondState.stateVector));
     }
 
     calc def ApplyUnitary :> ApplyQuantumOperator {
@@ -153,7 +170,7 @@ library package Operations {
          * into ONE joint state -- subsystem k pairs with
          * subsystemStates[k] (1-based, leftmost = first). The
          * output frame is the composite of the input frames left
-         * to right (ComplexLinearAlgebra::tensorBasis), the
+         * to right (QStates::formulateTensorBasis), the
          * Kronecker order pinned in Operators. The output
          * is generally NOT a product state -- combining
          * plusState and zeroState yields exactly the input of
@@ -162,12 +179,12 @@ library package Operations {
          * consumes a single InitialQuantumState.
          * Kernel-realized. */
         in subsystemStates : QStates::QuantumState [2..*] ordered;
-        return JointQuantumState : QStates::QuantumState;
+        return jointState : QStates::JointQuantumState;
         assert constraint dimensionProduct {
             doc
             /* dimension is multiplicative over the tensor
              * product. */
-            IntegerFunctions::product(subsystemStates.basis.dimension) == JointQuantumState.basis.dimension
+            IntegerFunctions::product(subsystemStates.basis.dimension) == jointState.basis.dimension
         }
         assert constraint inputsNormalised {
             doc
@@ -176,8 +193,18 @@ library package Operations {
              * kernel-realized. */
             subsystemStates->ControlFunctions::forAll {
                 in s : QStates::QuantumState;
-                ComplexLinearAlgebra::isNormalised(s.coefficients)
+                QStates::isState(s.stateVector, s.basis)
             }
+        }
+        assert constraint factorsMatch {
+            doc /* the joint basis is built from the input bases, in order. */
+            jointState.basis.factors == subsystemStates.basis
+        }
+        assert constraint productVector {
+            doc
+            /* |psi_1> (x) ... (x) |psi_k>: the joint coefficients are
+             * the Kronecker product of the inputs' coefficients. */
+            jointState.stateVector == ComplexLinearAlgebra::vectorTensorProduct(subsystemStates.stateVector)
         }
     }
     abstract calc def QuantumOperationFlow {
@@ -201,7 +228,7 @@ library package Operations {
             /* the flow's own physics claim: the output satisfies
              * the QuantumState law. Algebraic check is
              * kernel-realized (each step is gated by its family). */
-            ComplexLinearAlgebra::isNormalised(OutputQuantumState.coefficients)
+            QStates::isState(OutputQuantumState.stateVector, OutputQuantumState.basis)
         }
     }
     abstract calc def Measurement {
@@ -213,16 +240,18 @@ library package Operations {
          * projectors[k], 1-based); `outcome` names the observed
          * one. The post-measurement state is the
          * SelectiveMeasurement calc. Kernel-realized. */
-        attribute projectors : ComplexLinearAlgebra::HermitianMatrix [2..*] ordered;
+        attribute projectors : ComplexLinearAlgebra::ProjectorMatrix [2..*] ordered;
         in outcome : ScalarValues::Integer;
         in InitialQuantumState : QStates::QuantumState;
-        return MeasurementProbability : ScalarValues::Real;
+        return MeasurementProbability : ScalarValues::Real = ComplexFunctions::re(
+            ComplexLinearAlgebra::expectationValue(InitialQuantumState.stateVector,
+                QStates::inBasis(projectors#(outcome) as ComplexLinearAlgebra::SquareMatrix, InitialQuantumState.basis)));
         assert constraint domainCoherent {
             doc
             /* every projector of the set acts on exactly the
              * state's space. */
             projectors->ControlFunctions::forAll {
-                in p : ComplexLinearAlgebra::HermitianMatrix;
+                in p : ComplexLinearAlgebra::ProjectorMatrix;
                 p.dimension == InitialQuantumState.basis.dimension
             }
         }
@@ -245,16 +274,26 @@ library package Operations {
          * normalised as the QuantumState laws require (p_outcome
          * is the Measurement calc's result). Same outcome set and
          * contract as Measurement. Kernel-realized. */
-        attribute projectors : ComplexLinearAlgebra::HermitianMatrix [2..*] ordered;
+        attribute projectors : ComplexLinearAlgebra::ProjectorMatrix [2..*] ordered;
         in outcome : ScalarValues::Integer;
         in InitialQuantumState : QStates::QuantumState;
         return OutputQuantumState : QStates::QuantumState;
+        assert constraint luedersRule {
+            doc
+            /* |psi'> = P_outcome |psi> / ||P_outcome |psi>||, in the
+             * input state's basis. */
+            OutputQuantumState.basis == InitialQuantumState.basis and
+            OutputQuantumState.stateVector == ComplexLinearAlgebra::normalise(
+                ComplexLinearAlgebra::matrixVectorMultiplication(
+                    QStates::inBasis(projectors#(outcome) as ComplexLinearAlgebra::SquareMatrix, InitialQuantumState.basis),
+                    InitialQuantumState.stateVector))
+        }
         assert constraint domainCoherent {
             doc
             /* every projector of the set acts on exactly the
              * state's space. */
             projectors->ControlFunctions::forAll {
-                in p : ComplexLinearAlgebra::HermitianMatrix;
+                in p : ComplexLinearAlgebra::ProjectorMatrix;
                 p.dimension == InitialQuantumState.basis.dimension
             }
         }

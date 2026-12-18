@@ -278,14 +278,14 @@ library package Operators {
                 ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
         }
     }
-    attribute zeroProjector : ComplexLinearAlgebra::HermitianMatrix {
+    attribute zeroProjector : ComplexLinearAlgebra::ProjectorMatrix {
         doc
         /* P0 = |0><0| = [[1, 0], [0, 0]] -- columns ((1, 0), (0, 0)):
          * the projector onto the 0 state, i.e. the measurement
          * operator of outcome 0 in a computational-basis (zBasis)
          * measurement. Hermitian and idempotent (P0 . P0 = P0);
          * zeroProjector + oneProjector = I (completeness). Not
-         * unitary, hence a HermitianMatrix and not a
+         * unitary, hence a ProjectorMatrix and not a
          * Ontology::UnitaryOperator. Also known as: projection
          * operator onto |0>, |0><0|, measurement operator M0. */
         :>> dimension = 2;
@@ -293,7 +293,7 @@ library package Operators {
             ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
             ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute oneProjector : ComplexLinearAlgebra::HermitianMatrix {
+    attribute oneProjector : ComplexLinearAlgebra::ProjectorMatrix {
         doc
         /* P1 = |1><1| = [[0, 0], [0, 1]] -- columns ((0, 0), (0, 1)):
          * the projector onto the 1 state, i.e. the measurement
@@ -307,14 +307,14 @@ library package Operators {
             ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
             ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute plusProjector : ComplexLinearAlgebra::HermitianMatrix {
+    attribute plusProjector : ComplexLinearAlgebra::ProjectorMatrix {
         doc
         /* P+ = |+><+| = 1/2 [[1, 1], [1, 1]] -- columns (|+> / sqrt(2),
          * |+> / sqrt(2)): the projector onto |+>, i.e. the measurement
          * operator of outcome + in an xBasis (Hadamard-basis)
          * measurement; hadamard . zeroProjector . hadamard. Hermitian
          * and idempotent; plusProjector + minusProjector = I. Not
-         * unitary, hence a HermitianMatrix and not a
+         * unitary, hence a ProjectorMatrix and not a
          * Ontology::UnitaryOperator. Also known as: projection
          * operator onto |+>, |+><+|. */
         :>> dimension = 2;
@@ -322,13 +322,13 @@ library package Operators {
             ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.5, 0.0),
             ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.5, 0.0));
     }
-    attribute minusProjector : ComplexLinearAlgebra::HermitianMatrix {
+    attribute minusProjector : ComplexLinearAlgebra::ProjectorMatrix {
         doc
         /* P- = |-><-| = 1/2 [[1, -1], [-1, 1]] -- columns
          * (|-> / sqrt(2), -|-> / sqrt(2)): the projector onto |->,
          * i.e. the measurement operator of outcome - in an xBasis
          * measurement; hadamard . oneProjector . hadamard. Hermitian
-         * and idempotent. Not unitary, hence a HermitianMatrix and not
+         * and idempotent. Not unitary, hence a ProjectorMatrix and not
          * a Ontology::UnitaryOperator. Also known as: projection
          * operator onto |->, |-><-|. */
         :>> dimension = 2;
@@ -336,14 +336,14 @@ library package Operators {
             ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(-0.5, 0.0),
             ComplexFunctions::rect(-0.5, 0.0), ComplexFunctions::rect(0.5, 0.0));
     }
-    attribute plusIProjector : ComplexLinearAlgebra::HermitianMatrix {
+    attribute plusIProjector : ComplexLinearAlgebra::ProjectorMatrix {
         doc
         /* P+i = |+i><+i| = 1/2 [[1, -i], [i, 1]] -- columns
          * (|+i> / sqrt(2), -i |+i> / sqrt(2)): the projector onto |+i>,
          * i.e. the measurement operator of outcome +i in a yBasis
          * (circular-basis) measurement. Hermitian and idempotent;
          * plusIProjector + minusIProjector = I (completeness). Not
-         * unitary, hence a HermitianMatrix and not a
+         * unitary, hence a ProjectorMatrix and not a
          * Ontology::UnitaryOperator. Also known as: projection
          * operator onto |+i>, |+i><+i|. */
         :>> dimension = 2;
@@ -351,13 +351,13 @@ library package Operators {
             ComplexFunctions::rect(0.5, 0.0), ComplexFunctions::rect(0.0, -0.5),
             ComplexFunctions::rect(0.0, 0.5), ComplexFunctions::rect(0.5, 0.0));
     }
-    attribute minusIProjector : ComplexLinearAlgebra::HermitianMatrix {
+    attribute minusIProjector : ComplexLinearAlgebra::ProjectorMatrix {
         doc
         /* P-i = |-i><-i| = 1/2 [[1, i], [-i, 1]] -- columns
          * (|-i> / sqrt(2), i |-i> / sqrt(2)): the projector onto |-i>,
          * i.e. the measurement operator of outcome -i in a yBasis
          * measurement. Hermitian and idempotent. Not unitary,
-         * hence a HermitianMatrix and not a Ontology::UnitaryOperator.
+         * hence a ProjectorMatrix and not a Ontology::UnitaryOperator.
          * Also known as: projection operator onto |-i>, |-i><-i|. */
         :>> dimension = 2;
         :>> elements = (
@@ -419,5 +419,31 @@ library package Operators {
             doc /* damping in [0, 1]. */
             damping >= 0.0 and damping <= 1.0
         }
+    }
+
+    /* ---------------- Consistency checks ---------------- */
+    calc def amplitudeDampingIsTracePreserving {
+        doc
+        /* K0-dagger K0 + K1-dagger K1 == I: the amplitude-damping
+         * Kraus pair is a trace-preserving channel. */
+        in damping : ScalarValues::Real;
+        return result : ScalarValues::Boolean = ComplexLinearAlgebra::matrixAddition((
+            ComplexLinearAlgebra::matrixMultiplication((ComplexLinearAlgebra::adjoint(amplitudeDampingK0(damping)), amplitudeDampingK0(damping))),
+            ComplexLinearAlgebra::matrixMultiplication((ComplexLinearAlgebra::adjoint(amplitudeDampingK1(damping)), amplitudeDampingK1(damping)))))
+            == ComplexLinearAlgebra::identityMatrix(2);
+    }
+    assert constraint pauliAlgebra {
+        doc /* X Y == i Z. Catches typos in the literal matrices. */
+        ComplexLinearAlgebra::matrixMultiplication((pauliX.operatorMatrix, pauliY.operatorMatrix)) ==
+            ComplexLinearAlgebra::scalarMatrixMultiplication(ComplexFunctions::rect(0.0, 1.0), pauliZ.operatorMatrix)
+    }
+    assert constraint hadamardConjugatesXToZ {
+        doc /* H X H == Z. */
+        ComplexLinearAlgebra::matrixMultiplication((hadamard.operatorMatrix, pauliX.operatorMatrix,
+            hadamard.operatorMatrix)) == pauliZ.operatorMatrix
+    }
+    assert constraint zeroProjectorIsOuterProduct {
+        doc /* P0 == |0><0|. */
+        zeroProjector == ComplexLinearAlgebra::outerProduct(QStates::'|0>', QStates::'|0>')
     }
 }

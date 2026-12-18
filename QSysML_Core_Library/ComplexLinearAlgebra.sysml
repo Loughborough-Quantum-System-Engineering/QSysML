@@ -1,12 +1,14 @@
 library package ComplexLinearAlgebra {
-    attribute def Vector :> Collections::Array {
+    attribute def Vector :> VectorValues::VectorValue, Collections::Array {
         doc
         /* raw coordinates in the standard basis E -- the fixed
          * point of the coordinate map: coordinates in E are the
          * vector. A one-dimensional KerML Array of Complex values;
          * elements are redefined as Complex under the project name c.
-         * Specialises Collections::Array directly rather than
-         * VectorValues::NumericalVectorValue: the latter redefines
+         * Specialises the abstract VectorValues::VectorValue (the
+         * meaning: a vector) and Collections::Array (the storage),
+         * the same pairing the library uses for NumericalVectorValue,
+         * but not NumericalVectorValue itself: that one redefines
          * elements without nonunique (unique by default, KerML
          * 7.3.4.4), which would forbid repeated coordinates such as
          * (1, 0, 0, 0), and a redefinition cannot relax it. */
@@ -41,12 +43,6 @@ library package ComplexLinearAlgebra {
         attribute :>> columnCount = dimension;
     }
 
-    // abstract attribute def QuantumOperator {
-    //     doc
-    //     /* Mathematical description of a quantum operator.
-    //      * Source: Quantum Conceptual Model (BS ISO/IEC 4879). */
-    // }
-
     attribute def UnitaryMatrix :> SquareMatrix {
         doc
         /* a square matrix that preserves inner products:
@@ -69,6 +65,17 @@ library package ComplexLinearAlgebra {
             /* m#(i, j) == complexConjugate(m#(j, i)) for all i, j.
              * Kernel-realized. */
             isHermitian(that)
+        }
+    }
+
+    attribute def ProjectorMatrix :> HermitianMatrix {
+        doc
+        /* an orthogonal projector, P = P-dagger and P P = P:
+         * the measurement operators of a projective measurement.
+         * Hermitian alone does not make a matrix a projector. */
+        assert constraint idempotent {
+            /* P P == P. Kernel-realized. */
+            matrixMultiplication((that, that)) == that
         }
     }
 
@@ -266,6 +273,18 @@ library package ComplexLinearAlgebra {
             resultMatrix.rowCount == ket.dimension and resultMatrix.columnCount == bra.dimension
         }
     }
+    calc def matrixFromColumns {
+        doc
+        /* the matrix whose column k is theColumns#(k), e.g. the
+         * change-of-basis matrix B = [b_1 ... b_n] of a basis.
+         * Kernel-realized. */
+        in theColumns : Vector [1..*] ordered nonunique;
+        return resultMatrix : Matrix;
+        assert constraint resultShape {
+            resultMatrix.columnCount == SequenceFunctions::size(theColumns) and
+            theColumns->ControlFunctions::forAll { in v : Vector; v.dimension == resultMatrix.rowCount }
+        }
+    }
 
     // ---------- scalar and inner product ----------
     calc def complexConjugate {
@@ -367,20 +386,6 @@ library package ComplexLinearAlgebra {
             ComplexFunctions::re(firstNonzero) > 0.0 and ComplexFunctions::im(firstNonzero) == 0.0;
     }
 
-    // calc def tensorBasis {
-    //     doc
-    //     /* the composite basis of two factor bases: dimension =
-    //      * left.dimension * right.dimension; elements ordered
-    //      * Kronecker-style, position p (1-based) = (i-1) *
-    //      * right.dimension + j -- element i of left tensored with
-    //      * element j of right. Kernel-realized; the result is an
-    //      * QuantumBase::TensorBasis, so the subsystem cut is queryable.
-    //      * Element p = vectorTensorProduct((left member i, right member j)). */
-    //     in left : Ontology::Basis;
-    //     in right : Ontology::Basis;
-    //     return b : Utility::TensorBasis;
-    // }
-
     calc def isSuperposition {
         doc
         /* true iff at least TWO coefficients are nonzero. BASIS-RELATIVE:
@@ -390,33 +395,6 @@ library package ComplexLinearAlgebra {
             SequenceFunctions::size(theCoefficients->ControlFunctions::select { in z : ScalarValues::Complex;
                 not ComplexFunctions::isZero(z) }) >= 2;
     }
-
-    // calc def isSuperpositionIn {
-    //     doc
-    //     /* frame-aware form: true iff theState, re-expressed in
-    //      * theBasis, satisfies isSuperposition. Kernel performs the
-    //      * change of basis first. Kernel-realized. For an
-    //      * orthonormal basis, coordinate i = innerProduct(member i, state). */
-    //     in theState : Ontology::QuantumState;
-    //     in theBasis : Ontology::Basis;
-    //     return result : ScalarValues::Boolean;
-    // }
-
-    // calc def isEntangledState {
-    //     doc
-    //     /* true iff the pure bipartite state is NOT a product across
-    //      * the cut carried by theCut (Schmidt rank > 1). Coefficients
-    //      * in the Kronecker order of tensorBasis. Invariant under basis
-    //      * change WITHIN each factor; depends only on the cut.
-    //      * SCOPE: pure states, one bipartite cut. Mixed-state
-    //      * separability is NOT decided here. Multipartite: evaluate
-    //      * once per cut of interest. Precondition: pair with
-    //      * isInHilbertSpace(theCoefficients, theCut).
-    //      * Kernel-realized. */
-    //     in theCoefficients : ScalarValues::Complex [2..*] ordered nonunique;
-    //     in theCut : Utility::TensorBasis;
-    //     return result : ScalarValues::Boolean;
-    // }
 
     calc def completesToIdentity {
         doc

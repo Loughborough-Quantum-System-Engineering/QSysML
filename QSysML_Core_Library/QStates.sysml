@@ -36,7 +36,7 @@ library package QStates {
          * (e.g. zBasis, zBasis), hence nonunique. Member p
          * (1-based) is the tensor product of one member of each
          * factor, the last factor's index running fastest.
-         * Produced by ComplexLinearAlgebra::tensorBasis. */
+         * Produced by formulateTensorBasis. */
         attribute factors : Basis [2..*] ordered nonunique;
         assert constraint dimensionLaw {
             dimension == IntegerFunctions::product(factors.dimension)
@@ -131,6 +131,102 @@ library package QStates {
             ComplexFunctions::re(ComplexLinearAlgebra::complexConjugate(amplitude) * amplitude);
         assert constraint sameSpace { inSameHilbertSpace((bra, ket)) }
     }
+    calc def basisMatrix {
+        doc
+        /* B = [b_1 ... b_n]: the matrix whose columns are the
+         * basis members in standard coordinates. For coefficients
+         * c in theBasis, the standard coordinates are B c. */
+        in theBasis : Basis;
+        return resultMatrix : ComplexLinearAlgebra::SquareMatrix =
+            ComplexLinearAlgebra::matrixFromColumns(theBasis.members) as ComplexLinearAlgebra::SquareMatrix;
+    }
+    calc def inBasis {
+        doc
+        /* B-dagger M B: theMatrix, written in standard coordinates,
+         * rewritten in the coordinates of theBasis (orthonormal, so
+         * B-inverse = B-dagger). Gate and projector matrices in
+         * Operators are in standard coordinates; a state's
+         * coefficients are in its own basis. */
+        in theMatrix : ComplexLinearAlgebra::SquareMatrix;
+        in theBasis : Basis;
+        return resultMatrix : ComplexLinearAlgebra::SquareMatrix =
+            ComplexLinearAlgebra::matrixMultiplication((
+                ComplexLinearAlgebra::adjoint(basisMatrix(theBasis)), theMatrix, basisMatrix(theBasis)))
+            as ComplexLinearAlgebra::SquareMatrix;
+        assert constraint sameDimension { theMatrix.dimension == theBasis.dimension }
+    }
+    calc def isSuperpositionIn {
+        doc
+        /* true iff theState, re-expressed in theBasis, has at least
+         * two nonzero coordinates. Change of basis: B_new-dagger B_old c. */
+        in theState : QuantumState;
+        in theBasis : Basis;
+        private attribute coordinates : ComplexLinearAlgebra::Vector =
+            ComplexLinearAlgebra::matrixVectorMultiplication(
+                ComplexLinearAlgebra::matrixMultiplication((
+                    ComplexLinearAlgebra::adjoint(basisMatrix(theBasis)), basisMatrix(theState.basis))),
+                theState.stateVector);
+        return result : ScalarValues::Boolean = ComplexLinearAlgebra::isSuperposition(coordinates.c);
+        assert constraint sameSpace { theState.basis.dimension == theBasis.dimension }
+    }
+
+    calc def formulateTensorBasis {
+        doc
+        /* the composite basis of theFactors, in Kronecker order
+         * (subsystem 1 leftmost): member p is vectorTensorProduct of
+         * one member of each factor, the last factor's index running
+         * fastest. Kernel-realized. */
+        in theFactors : Basis [2..*] ordered nonunique;
+        return resultBasis : TensorBasis;
+        assert constraint factorsKept { resultBasis.factors == theFactors }
+    }
+    calc def isEntangledAcross {
+        doc
+        /* true iff theState is NOT a product across the split
+         * "theSubsystems | every other factor": the listed factor
+         * positions (1-based, in basis.factors) form one side, the
+         * rest the other. Schmidt rank > 1 across that split. Any
+         * split is allowed, not only between neighbours. SCOPE: pure
+         * states; mixed-state separability is not decided here.
+         * Kernel-realized. */
+        in theState : JointQuantumState;
+        in theSubsystems : ScalarValues::Positive [1..*];
+        return result : ScalarValues::Boolean;
+        assert constraint properSplit {
+            doc /* both sides are non-empty and every listed position is a factor. */
+            SequenceFunctions::size(theSubsystems) < SequenceFunctions::size(theState.basis.factors) and
+            theSubsystems->ControlFunctions::forAll { in p : ScalarValues::Positive;
+                p <= SequenceFunctions::size(theState.basis.factors) }
+        }
+    }
+    calc def entanglementGroups {
+        doc
+        /* the entanglement structure of theState: one group label per
+         * factor of its TensorBasis, in factor order. Factors with the
+         * same label are entangled together; different labels are in
+         * product. This is the finest split of the state into product
+         * pieces, which is unique for a pure state. Labels are numbered
+         * in order of first appearance, so the result is canonical,
+         * e.g. Bell pair on qubits 1 and 3 with |0> on qubit 2 gives
+         * (1, 2, 1). Kernel-realized. */
+        in theState : JointQuantumState;
+        return groups : ScalarValues::Positive [2..*] ordered nonunique;
+        assert constraint onePerFactor {
+            SequenceFunctions::size(groups) == SequenceFunctions::size(theState.basis.factors)
+        }
+        assert constraint firstLabelIsOne { groups#(1) == 1 }
+        assert constraint groupsAreProductPieces {
+            doc /* each group, split from the rest, is not entangled
+                    with it (isEntangledAcross is false). A group that
+                    holds every factor has no rest and is skipped. */
+            groups->ControlFunctions::forAll { in g : ScalarValues::Positive;
+                SequenceFunctions::size(groups->ControlFunctions::select { in h : ScalarValues::Positive; h == g })
+                    == SequenceFunctions::size(groups) or
+                not isEntangledAcross(theState,
+                    (1..SequenceFunctions::size(groups))->ControlFunctions::select { in i : ScalarValues::Integer;
+                        groups#(i) == g } as ScalarValues::Positive) }
+        }
+    }
 
     attribute def QuantumState :> Ontology::QuantumState {
         doc
@@ -139,7 +235,10 @@ library package QStates {
          * more generally, a density operator (3.2.2) in the complex Hilbert space (3.2.1). */
         attribute basis : Basis;
         attribute coefficients : ScalarValues::Complex [1..*] ordered;
-        attribute superposition = ComplexLinearAlgebra::isSuperposition(coefficients);
+        attribute superposition : ScalarValues::Boolean = isSuperpositionIn(self as QuantumState, basis) {
+            doc /* superposition in the state's own basis; for another
+                    basis call isSuperpositionIn(state, otherBasis). */
+        }
         attribute stateVector : ComplexLinearAlgebra::Vector {
             doc /* |psi> as a vector: the coefficients are its
                     coordinates in the orthonormal basis. */
@@ -154,6 +253,35 @@ library package QStates {
             /* first nonzero coefficient real-positive (ray
              * convention) -- positional logic is kernel-realized. */
             ComplexLinearAlgebra::isCanonical(coefficients)
+        }
+    }
+
+    attribute def JointQuantumState :> QuantumState {
+        doc
+        /* a quantum state of a composite system: its basis is a
+         * TensorBasis, so the subsystem cuts are known. */
+        attribute :>> basis : TensorBasis;
+        attribute groups : ScalarValues::Positive [2..*] ordered nonunique =
+            entanglementGroups(self as JointQuantumState) {
+            doc /* entanglement structure, one label per factor. */
+        }
+        attribute fullyProduct : ScalarValues::Boolean =
+            (1..SequenceFunctions::size(groups))->ControlFunctions::forAll { in i : ScalarValues::Integer;
+                groups#(i) == i } {
+            doc /* every factor in its own group: a full product state.
+                    With first-appearance labels this means groups == (1, 2, ..., n). */
+        }
+        attribute entangled : ScalarValues::Boolean = not fullyProduct {
+            doc /* at least two factors share a group. */
+        }
+        attribute genuinelyMultipartite : ScalarValues::Boolean =
+            groups->ControlFunctions::forAll { in g : ScalarValues::Positive; g == 1 } {
+            doc /* all factors in one group, e.g. GHZ and W states. */
+        }
+        assert constraint productBasis {
+            doc /* the basis members really are the Kronecker products
+                    of the factor members. */
+            basis.members == formulateTensorBasis(basis.factors).members
         }
     }
 
@@ -392,7 +520,7 @@ library package QStates {
         :>> basis = zzBasis;
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
     }
-    attribute phiPlusState : QuantumState {
+    attribute phiPlusState : JointQuantumState {
         doc
         /* |Phi+> = ( |00> + |11> ) / sqrt(2): maximally entangled;
          * the two qubits always read alike (perfect correlation in
@@ -406,7 +534,7 @@ library package QStates {
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 /
                            RealFunctions::sqrt(2), 0.0));
     }
-    attribute phiMinusState : QuantumState {
+    attribute phiMinusState : JointQuantumState {
         doc
         /* |Phi-> = ( |00> - |11> ) / sqrt(2): maximally entangled;
          * perfect correlation in the computational basis with
@@ -419,7 +547,7 @@ library package QStates {
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(-1 /
                            RealFunctions::sqrt(2), 0.0));
     }
-    attribute psiPlusState : QuantumState {
+    attribute psiPlusState : JointQuantumState {
         doc
         /* |Psi+> = ( |01> + |10> ) / sqrt(2): maximally entangled;
          * the two qubits always read differently (perfect
@@ -432,7 +560,7 @@ library package QStates {
         :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(1 /
                            RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0));
     }
-    attribute psiMinusState : QuantumState {
+    attribute psiMinusState : JointQuantumState {
         doc
         /* |Psi-> = ( |01> - |10> ) / sqrt(2): maximally entangled;
          * perfect anti-correlation in the computational basis with
@@ -521,7 +649,7 @@ library package QStates {
         :>> members = ('|000>', '|001>', '|010>', '|011>', '|100>', '|101>', '|110>', '|111>');
     }
     // States
-    attribute ghzState : QuantumState {
+    attribute ghzState : JointQuantumState {
         doc
         /* |GHZ> = ( |000> + |111> ) / sqrt(2): the
          * Greenberger-Horne-Zeilinger state -- genuine tripartite
@@ -536,7 +664,7 @@ library package QStates {
                                                ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
                                                ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0));
     }
-    attribute wState : QuantumState {
+    attribute wState : JointQuantumState {
         doc
         /* |W> = ( |001> + |010> + |100> ) / sqrt(3): one excitation
          * shared among three qubits -- genuine tripartite
