@@ -212,7 +212,8 @@ library package Ontology {
          * two basis states (3.2.9) of a qubit (3.3.3), or one qubit of quantum
          * information (3.3.1) */
     }
-    #usedToEncode dependency UsedToEncode from PhysicalQubit to BasisState, QuantumInformation;
+    #usedToEncode dependency UsedToEncode from PhysicalQubit to BasisState;
+    #usedToEncode dependency UsedToEncode from PhysicalQubit to QuantumInformation;
     abstract item def PhysicalQudit :> Qudit {
         doc
         /* 3.3.6
@@ -220,7 +221,8 @@ library package Ontology {
          * multiple (d) basis states (3.2.9) of a qudit (3.3.4) or one qudit of
          * quantum information (3.3.1) */
     }
-    #usedToEncode dependency UsedToEncode from PhysicalQudit to BasisState, QuantumInformation;
+    #usedToEncode dependency UsedToEncode from PhysicalQudit to BasisState;
+    #usedToEncode dependency UsedToEncode from PhysicalQudit to QuantumInformation;
     abstract item def LogicalQubit :> Qubit {
         doc
         /* 3.3.7
@@ -241,11 +243,5 @@ library package Ontology {
          * <quantum computing>canonical quantum operator (3.2.11) defined
          * relative to logical qubit (3.3.7) or logical qudit (3.3.8) basis
          * states (3.2.9) */
-    }
-}
-package OntologyViews {
-    private import StandardViewDefinitions::*;
-    view termsAndRelations : GeneralView {
-        expose Ontology::*;
     }
 }
