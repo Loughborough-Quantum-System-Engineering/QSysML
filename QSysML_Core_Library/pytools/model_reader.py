@@ -22,16 +22,43 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kernel import Matrix, Basis, State, Operator, rect, polar, \
-    tensor_basis
+    formulate_tensor_basis, matrix_from_rows
+
+
+def _matrix(**kw):
+    """Matrix values: the model stores entries ROW-MAJOR in `elements`
+    with `dimension` (square kinds) or `rowCount`/`columnCount`; the
+    kernel works in columns. A legacy `columns` binding is still read."""
+    if "columns" in kw:
+        return Matrix(tuple(kw["columns"]))
+    elements = tuple(kw["elements"])
+    if "dimension" in kw:
+        rows = cols = int(kw["dimension"])
+    else:
+        rows, cols = int(kw["rowCount"]), int(kw["columnCount"])
+    return Matrix(matrix_from_rows(rows, cols, elements))
+
+
+def _tensor_basis(**kw):
+    """TensorBasis values: factors + members (+ dimension). The members
+    are read as written; Kronecker order is CHECKED by m2m, not assumed."""
+    factors = kw["factors"]
+    factors = tuple(factors) if not isinstance(factors, Basis) else (factors,)
+    return Basis(int(kw["dimension"]), tuple(kw["members"]), factors)
 
 # value constructors (by SHORT type name; named-argument form)
 _CTORS = {
     "Vector": lambda **kw: tuple(kw["c"]),
-    "Matrix": lambda **kw: Matrix(tuple(kw["columns"])),
-    "UnitaryMatrix": lambda **kw: Matrix(tuple(kw["columns"])),
-    "Basis": lambda **kw: Basis(kw["dimension"], tuple(kw["members"] if "members" in kw else kw["elements"])),
-    "TensorBasis": lambda **kw: tensor_basis(kw["left"], kw["right"]),
+    "Matrix": _matrix,
+    "SquareMatrix": _matrix,
+    "UnitaryMatrix": _matrix,
+    "HermitianMatrix": _matrix,
+    "ProjectorMatrix": _matrix,
+    "Basis": lambda **kw: Basis(int(kw["dimension"]), tuple(kw["members"] if "members" in kw else kw["elements"])),
+    "TensorBasis": _tensor_basis,
     "QuantumState": lambda **kw: State(kw["basis"], tuple(kw["coefficients"])),
+    "JointQuantumState": lambda **kw: State(kw["basis"], tuple(kw["coefficients"])),
+    "QuantumOperator": lambda **kw: Operator(kw["operatorMatrix"]),
     "UnitaryOperator": lambda **kw: Operator(
         kw["operatorMatrix"],
         _as_factors(kw.get("subsystemDimensions"))),
@@ -39,7 +66,7 @@ _CTORS = {
 # positional functions used by the model
 _FUNCS = {"rect": rect, "polar": polar, "sqrt": math.sqrt,
           "cos": math.cos, "sin": math.sin,
-          "tensorBasis": tensor_basis, "size": len,
+          "formulateTensorBasis": formulate_tensor_basis, "size": len,
           "product": lambda xs: math.prod(xs)}
 
 # `(2)` parses as the scalar 2.0 (a single-element paren sequence has
@@ -54,9 +81,19 @@ _CONSTS = {"pi": math.pi}
 _VALHEAD_RE = re.compile(r"\battribute\s+('(?:[^']|'')*'|\w+)\s*:\s*([\w:]+)\s*")
 _BLOCK_RE = re.compile(r"(?:\battribute\s+|:>>\s*)('(?:[^']|'')*'|\w+)\s*:\s*"
                        r"([\w:]+)\s*\{")
-_BIND_RE = re.compile(r":>>\s*(\w+)\s*=")
+_BIND_RE = re.compile(r":>>\s*(\w+)(?:\s*:\s*[\w:]+)?\s*=")
 _SCEN_RE = re.compile(r"calc\s+(\w+)\s*:\s*([\w:]+)\s*\{")
 _CALCDEF_RE = re.compile(r"calc\s+def\s+(\w+)([^{]*)\{")
+# any definition body (attribute def, calc def, constraint def, ...):
+# attribute usages INSIDE one are features of the definition, not values
+_DEF_RE = re.compile(r"\bdef\s+('(?:[^']|'')*'|\w+)[^{;]*\{")
+
+
+def _def_spans(text):
+    spans = []
+    for m in _DEF_RE.finditer(text):
+        spans.append((m.end() - 1, _brace_match(text, m.end() - 1)))
+    return spans
 
 # scenario kinds the M2M realizes (short names of the specializing
 # calc defs); extend here when the library grows a new action family
@@ -190,8 +227,11 @@ class Reader:
         for p in self.paths:
             text = _strip_comments(p.read_text())
             spans = _pkg_spans(text)
+            def_spans = _def_spans(text)
             for m2 in _VALHEAD_RE.finditer(text):
                 name, typ = m2.group(1), m2.group(2)
+                if any(a < m2.start() < b for a, b in def_spans):
+                    continue                     # a feature of a def
                 rest = text[m2.end():].lstrip()
                 if not rest.startswith("{"):
                     continue                     # declarations w/o bodies
@@ -228,7 +268,7 @@ class Reader:
                 # the specialization chain up to a known action family
                 binds = {}
                 for im in re.finditer(
-                        r"(?:\bin\s+|:>>\s*)(\w+)\s*=\s*", body):
+                        r"(?:\bin\s+|:>>\s*)(\w+)(?:\s*:\s*[\w:]+)?\s*=\s*", body):
                     expr, _ = _capture_expr(body, im.end())
                     binds[im.group(1)] = expr
                 family = typ
@@ -252,7 +292,8 @@ class Reader:
                     "pkg": _pkg_chain(spans, text, m.start()),
                     "family": family,
                     "bindings": merged,
-                    "completed": "return" in body,
+                    "completed": ("return" in body
+                                  or "pytoolsResult" in body),
                 })
             # invocation-chain scenarios (HQS-038): plain calc
             # usages/defs whose members bind names to
@@ -270,7 +311,7 @@ class Reader:
                 steps, plain = [], {}
                 for bm in re.finditer(
                         r"(?:\bin\s+|\battribute\s+|\breturn\s+|:>>\s*)"
-                        r"(\w+)\s*=\s*", fbody_s):
+                        r"(\w+)(?:\s*:\s*[\w:]+)?\s*=\s*", fbody_s):
                     nm = bm.group(1)
                     expr, _ = _capture_expr(fbody_s, bm.end())
                     cm = re.fullmatch(r"([\w:]+)\((.*)\)", expr, re.DOTALL)
