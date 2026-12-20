@@ -1,88 +1,82 @@
-# pytools — the M2M realization engine for the HCI_QSysML library
+# pytools: the M2M realisation engine for the QSysML core library
 
-Port of the QSysML-v2 project's Python M2M tool (pytools in
-`QSysML-v2/Use_Case_QC`), adapted to the standalone HCI_QSysML packages.
+The core library states every contract (calculation signatures and assert constraints).
+pytools realises the linear algebra in Python, checks every asserted constraint against the library's values, and completes scenario calculations by writing their results back into the model.
 
-## What it does
+## Files
 
-The library STATES every contract (signatures, assert constraints);
-this tool REALIZES the algebra and completes scenario calcs:
+- **kernel.py** is the semantic algebra.
+  It works on complex vectors and matrices in the column convention (the model stores matrices row-major, and the reader converts them).
+  It covers bases (with `formulate_tensor_basis` over an ordered list of factors), states, change of basis (`basis_matrix`, `in_basis`), entanglement (`schmidt_rank`, `is_entangled_across`, `entanglement_groups`), operators with `subsystemDimensions` factors, the realised predicates (`is_unitary`, `is_normalised`, `is_canonical`, ...), the action realisations (`apply_operator`, `apply_on_subsystems`, `tensor_states`, `born_probability`, `select`), ray matching against named states, and a golden self-test.
+- **model_reader.py** is the front end.
+  It reads only value usages with bodies (`attribute N : T { :>> ... }`, nested typed blocks included, attribute features inside a `def` body skipped), scenario calcs (`calc N : <action family> { in ... }`) and flow calc defs.
+  It handles `::` qualification (namespaces merged across files), the `as` narrowing suffix and expression arithmetic.
+- **m2m.py** is the engine.
+  It binds each action family and each kernel-realised calc to its kernel function, verifies every asserted constraint against every value, runs the package-level checks of `Operators` and the measurement wrappers, computes incomplete scenarios, ray-matches results against named states (falling back to an anonymous `new` construction tied to a named basis), and writes the output binding back into the scenario body.
+  Writing back is UPDATE-not-append, so re-running a completed scenario changes nothing.
 
-- **kernel.py** — the semantic algebra: complex vectors/matrices in the
-  column convention (the model stores matrices row-major; the reader
-  converts), bases (with `formulate_tensor_basis` over an ordered list
-  of factors), states, basis change (`basis_matrix`, `in_basis`),
-  entanglement (`schmidt_rank`, `is_entangled_across`,
-  `entanglement_groups`),
-  operators (with `subsystemDimensions` factors), the realized
-  predicates (`is_unitary`, `is_normalised`, `is_canonical`, …), the
-  action realizations (`apply_operator`, `apply_on_subsystems`,
-  `born_probability`, `select`), ray-matching against named states, and
-  a golden self-test. Run: `python3 pytools/kernel.py` → ALL PASS.
-- **model_reader.py** — the front-end: reads ONLY value usages with
-  bodies (`attribute N : T { :>> … }`, nested typed blocks included;
-  attribute features inside a `def` body are skipped)
-  and scenario calcs (`calc N : <action family> { in k = v; … }`).
-  Handles `::` qualification (namespace merges across files), the
-  `as` narrowing suffix, and expression arithmetic.
-- **m2m.py** — the engine: binds each action family to its kernel
-  realization, verifies every asserted constraint against every value,
-  computes incomplete scenarios, ray-matches results against named
-  states (anonymous `new`-construction otherwise, tied to a named
-  basis), and writes the output binding back into the scenario body —
-  UPDATE-not-append, idempotent.
+## Usage
 
-Usage from the library root (QSysML_Core_Library):
+Run from the library folder (`QSysML_Core_Library`).
+Include `Utility.sysml`, because the named states live there.
 
 ```bash
-python3 pytools/kernel.py                       # kernel goldens
+cd QSysML_Core_Library
+python3 pytools/kernel.py                       # kernel self-test: 22 goldens, ALL PASS
 python3 pytools/m2m.py ComplexLinearAlgebra.sysml QStates.sysml \
-    Operators.sysml Operations.sysml                 # report only
-python3 pytools/m2m.py ... MyScenarios.sysml --apply
-                                                # complete + write back
+    Operators.sysml Operations.sysml Utility.sysml          # report only: 115 checks
+python3 pytools/m2m.py ... MyScenarios.sysml --apply        # complete and write back
 ```
 
-The report checks every asserted constraint of every value, the
-package-level checks of Operators and Operations, and prints the
-derived attributes of each state (superposition; for a
-JointQuantumState its entanglement groups). Scenarios bind inputs by
-redefinition, e.g.
+The report lists every asserted constraint of every value, the package-level checks, and the derived attributes of each state (superposition, and for a `JointQuantumState` its entanglement groups).
+Without `--apply` nothing is written.
+
+## Scenarios
+
+A scenario binds its inputs by redefinition, for example
 
 ```
 calc hadamardOnZero : Operations::ApplyUnitary {
     in :>> operatorMatrix = Operators::hadamard;
-    in :>> inputState = QStates::zeroState;
+    in :>> inputState = Utility::zeroState;
 }
 ```
 
-and `--apply` writes `return :>> outputState = QStates::plusState;`
-(Measurement: `assert constraint pytoolsResult { ... }`, since its
-return already carries the Born body). Re-running is a no-op.
+and `--apply` adds `return :>> outputState = Utility::plusState;`.
+A scenario may also use a `Utility` wrapper that pre-binds the operator or projectors, such as `Utility::MeasureZ`.
+For a measurement, `--apply` writes `assert constraint pytoolsResult { outcomeProbability == 0.5 }`, because the `Measurement` return already carries the Born body.
 
-## Scenario families realized
+### Scenario families realised
 
-| family | inputs | output |
+| Family | Inputs | Output |
 |---|---|---|
-| `ApplyQuantumOperator` | operatorMatrix, inputState | outputState (must be normalised, else the write is refused) |
-| `ApplyUnitary` | same | same + normPreserved gate |
+| `ApplyQuantumOperator` | operatorMatrix, inputState | outputState (must be normalised, otherwise the write is refused) |
+| `ApplyUnitary` | same | same, plus the norm-preserved gate |
 | `TensorStates` | subsystemStates | jointState (basis formulated from the factors, Kronecker order) |
 | `Measurement` | outcomeProjectors, outcomeIndex, inputState | outcomeProbability (Born), written as an assertion |
-| `SelectiveMeasurement` | same | outputState (Lueders) |
+| `SelectiveMeasurement` | same | outputState (Lüders) |
 
-A scenario may specialize a WRAPPER calc def (e.g. `Operations::UnitaryH`,
-which pre-binds `operatorMatrix`); the reader walks the specialization
-chain. Note: the OMG Pilot currently rejects `in :>> inputState = ...`
-on a usage of such a wrapper ("Cannot override a binding feature
-value"); use `ApplyUnitary` with both inputs bound, or the invocation
-form `Operations::UnitaryH(inputState = x)` inside a flow.
+### Flows
 
-## Verification layers
+A flow is a `calc def` whose body binds intermediate states step by step, each step an invocation of a known family or `Utility` wrapper, until its `return` binds the output.
 
-1. `tools/check_model.py` — every literal checked against independent
-   constructions (445 checks).
-2. `tools/check_utility.py` — the layering/structure checks (207).
-3. `pytools/kernel.py` goldens — the kernel's own realizations (22).
-4. `pytools/m2m.py` report pass — constraint realizations over every
-   library value plus the Operators/Operations checks (115) + scenario
-   acceptance gates.
-5. The OMG Pilot — 0 diagnostics across the library + realized demo.
+```
+calc def bellPreparation {
+    attribute joint = Operations::TensorStates((Utility::plusState, Utility::zeroState));
+    return outputState = Utility::UnitaryCNOT(inputState = joint);
+}
+```
+
+pytools realises the steps in order and, with `--apply`, replaces the return expression with the result (`Utility::phiPlusState` here), keeping the original call as a `// was:` comment.
+Flow steps currently support `TensorStates` and the unitary wrappers.
+
+### Note on wrapper usages
+
+The OMG Pilot Implementation rejects `in :>> inputState = ...` on a usage of a wrapper that pre-binds `operatorMatrix`, such as `Utility::UnitaryH` ("Cannot override a binding feature value").
+Use `Operations::ApplyUnitary` with both inputs bound, or the invocation form `Utility::UnitaryH(inputState = x)` inside a flow.
+
+## Verification
+
+1. `pytools/kernel.py` goldens check the kernel's own realisations (22).
+2. The `pytools/m2m.py` report checks the constraint realisations over every library value plus the `Operators` and measurement-wrapper checks (115), and each scenario's acceptance gates.
+3. The OMG Pilot Implementation validates the library and the completed scenarios.
