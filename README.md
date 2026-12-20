@@ -30,7 +30,7 @@ The computation itself is done by `pytools`.
 
 ### Package dependencies
 
-![Package dependencies of the core library](docs/dependencies-package.png)
+![Package dependencies of the core library](figures/dependencies-package.png)
 
 A solid arrow is an import and a dashed arrow is a qualified-name reference.
 Standard library packages are hidden.
@@ -41,7 +41,7 @@ The standard library packages each core package uses are listed in the [core lib
 The `Ontology` package follows ISO/IEC 4879:2024 (*Information technology - Quantum computing - Vocabulary*).
 Each term carries its clause number and definition, and each relation stated by a definition is a dependency with a `QMetadata` keyword.
 
-![Ontological view of the core library](docs/Ontological_View.png)
+![Ontological view of the core library](figures/Ontological_View.png)
 
 ### pytools
 
