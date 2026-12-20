@@ -30,16 +30,18 @@ The computation itself is done by `pytools`.
 
 ### Package dependencies
 
-<!-- Placeholder: package dependency diagram to be added, e.g.
-![Package dependencies of the core library](QSysML_Core_Library/Package_Dependencies.png) -->
-_Package dependency diagram to be added._
+![Package dependencies of the core library](docs/dependencies-package.png)
+
+A solid arrow is an import and a dashed arrow is a qualified-name reference.
+Standard library packages are hidden.
+The standard library packages each core package uses are listed in the [core library README](QSysML_Core_Library/README.md).
 
 ### Ontology
 
 The `Ontology` package follows ISO/IEC 4879:2024 (*Information technology - Quantum computing - Vocabulary*).
 Each term carries its clause number and definition, and each relation stated by a definition is a dependency with a `QMetadata` keyword.
 
-![Ontological view of the core library](Ontological_View.png)
+![Ontological view of the core library](docs/Ontological_View.png)
 
 ### pytools
 
