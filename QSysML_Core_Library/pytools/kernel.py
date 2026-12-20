@@ -5,7 +5,11 @@ Mapping: model Complex = NATIVE python complex; rect/polar mirror the
 standard functions (KerML 9.4.8). Kernel values:
     Vector  = tuple of complex          (E-coordinates)
     Matrix  = namedtuple(columns)       columns = tuple of Vectors
-    Basis   = namedtuple(dimension, elements, left, right)
+                                        (the model stores matrices row-major;
+                                        model_reader converts to columns)
+    Basis   = namedtuple(dimension, elements, factors)
+                                        factors = the factor bases of a
+                                        TensorBasis, in Kronecker order
     State   = namedtuple(basis, coefficients)   coefficient i <-> elements[i]
     Operator= namedtuple(matrix, factors)       factors = subsystemDimensions
 
@@ -18,8 +22,8 @@ import math
 from collections import namedtuple
 
 Matrix = namedtuple("Matrix", "columns")
-Basis = namedtuple("Basis", "dimension elements left right",
-                   defaults=(None, None))
+Basis = namedtuple("Basis", "dimension elements factors",
+                   defaults=(None,))
 State = namedtuple("State", "basis coefficients")
 Operator = namedtuple("Operator", "matrix factors", defaults=(None,))
 
@@ -77,26 +81,27 @@ def reexpress(vector_E, elements):
     return tuple(c)
 
 
-def tensor_basis(left, right):
-    """Composite basis (TensorBasis): Kronecker element order, position
-    p (1-based) = (i-1)*right.dimension + j -- element i of left
-    tensored with element j of right. The subsystem cut is queryable
-    via left/right (carried on the result)."""
-    elements = []
-    for a in left.elements:
-        for b in right.elements:
-            elements.append(tuple(x * y for x in a for y in b))
-    return Basis(left.dimension * right.dimension, tuple(elements),
-                 left, right)
-
-
-def compose_basis(bases):
-    """Fold tensor_basis over an ordered sequence of factor bases
-    (subsystem 1 leftmost)."""
-    out = bases[0]
-    for b in bases[1:]:
-        out = tensor_basis(out, b)
+def vector_tensor_product(vectors):
+    """v1 (x) v2 (x) ... (x) vn, Kronecker order (last index fastest)."""
+    out = (1 + 0j,)
+    for v in vectors:
+        out = tuple(x * y for x in out for y in v)
     return out
+
+
+def formulate_tensor_basis(factors):
+    """Composite basis (TensorBasis) of an ordered list of factor
+    bases, subsystem 1 leftmost: member p is the tensor product of one
+    member of each factor, the last factor's index running fastest.
+    The factors are carried on the result, so every subsystem cut is
+    queryable."""
+    factors = tuple(factors)
+    elements = [(1 + 0j,)]
+    for f in factors:
+        elements = [tuple(x * y for x in e for y in m)
+                    for e in elements for m in f.elements]
+    return Basis(product(f.dimension for f in factors), tuple(elements),
+                 factors)
 
 
 def norm_squared(xs):
@@ -116,6 +121,57 @@ def matrices_sum(mats):
     n, m = len(mats[0]), len(mats[0][0])
     return tuple(tuple(sum(mat[i][j] for mat in mats)
                        for j in range(m)) for i in range(n))
+
+
+def matrix_from_rows(row_count, column_count, elements):
+    """Row-major model storage -> kernel columns:
+    entry (i, k) is elements[i * column_count + k]."""
+    return tuple(tuple(elements[i * column_count + k]
+                       for i in range(row_count))
+                 for k in range(column_count))
+
+
+def matrix_from_columns(columns):
+    """matrixFromColumns: the columns ARE the kernel form."""
+    return tuple(tuple(c) for c in columns)
+
+
+def adjoint(A):
+    """A-dagger in column form: column j of A-dagger is the conjugated
+    row j of A."""
+    rows = len(A[0])
+    return tuple(tuple(A[i][j].conjugate() for i in range(len(A)))
+                 for j in range(rows))
+
+
+def matrix_multiplication(matrices):
+    """M1 M2 ... Mn in list order."""
+    out = matrices[0]
+    for B in matrices[1:]:
+        out = tuple(apply_matrix(out, col) for col in B)
+    return out
+
+
+def matrices_close(A, B, tol=TOL):
+    return (len(A) == len(B) and all(
+        len(a) == len(b) and all(abs(x - y) <= tol for x, y in zip(a, b))
+        for a, b in zip(A, B)))
+
+
+def basis_matrix(basis):
+    """B = [b_1 ... b_n]: the basis members as columns."""
+    return matrix_from_columns(basis.elements)
+
+
+def in_basis(M, basis):
+    """B-dagger M B: M (standard coordinates) in the basis's coordinates."""
+    B = basis_matrix(basis)
+    return matrix_multiplication((adjoint(B), M, B))
+
+
+def outer_product(ket, bra):
+    """|v><w|: column k is v * conj(w_k)."""
+    return tuple(tuple(x * w.conjugate() for x in ket) for w in bra)
 
 
 # ---- the realized predicates (assert-constraint acceptance) ----
@@ -180,6 +236,106 @@ def canonicalize(theCoefficients, tol=TOL):
     return tuple(out)
 
 
+def is_hermitian(A, tol=TOL):
+    """A-dagger == A."""
+    return len(A) == len(A[0]) and matrices_close(adjoint(A), A, tol)
+
+
+def is_projector(P, tol=TOL):
+    """P-dagger == P and P P == P."""
+    return is_hermitian(P, tol) and matrices_close(
+        matrix_multiplication((P, P)), P, tol)
+
+
+def is_superposition(theCoefficients, tol=TOL):
+    """at least two nonzero coefficients (basis-relative)."""
+    return sum(1 for z in theCoefficients if abs(z) > tol) >= 2
+
+
+def is_superposition_in(state, basis, tol=TOL):
+    """isSuperpositionIn: re-express the state in `basis`
+    (B_new-dagger B_old c), then isSuperposition."""
+    change = matrix_multiplication((adjoint(basis_matrix(basis)),
+                                    basis_matrix(state.basis)))
+    return is_superposition(apply_matrix(change, state.coefficients), tol)
+
+
+def _rank(rows, tol=1e-10):
+    """Rank of a small complex matrix (list of rows) by Gaussian
+    elimination with partial pivoting."""
+    m = [list(r) for r in rows]
+    rank, ncols = 0, len(m[0]) if m else 0
+    for col in range(ncols):
+        pivot = max(range(rank, len(m)), key=lambda r: abs(m[r][col]),
+                    default=None)
+        if pivot is None or abs(m[pivot][col]) <= tol:
+            continue
+        m[rank], m[pivot] = m[pivot], m[rank]
+        for r in range(len(m)):
+            if r != rank and abs(m[r][col]) > 0:
+                f = m[r][col] / m[rank][col]
+                m[r] = [a - f * b for a, b in zip(m[r], m[rank])]
+        rank += 1
+    return rank
+
+
+def schmidt_rank(coefficients, dimensions, subsystems):
+    """Schmidt rank of a pure state across the split
+    "subsystems (1-based factor positions) | the rest". Coefficients
+    are in the Kronecker order of the factors (first factor most
+    significant). A change of basis within each factor does not change
+    the rank, so the factor bases need not be the standard ones."""
+    n = len(dimensions)
+    side_a = sorted(set(subsystems))
+    side_b = [k for k in range(1, n + 1) if k not in side_a]
+    rows_a = product(dimensions[k - 1] for k in side_a)
+    rows_b = product(dimensions[k - 1] for k in side_b)
+    M = [[0j] * rows_b for _ in range(rows_a)]
+    for p, z in enumerate(coefficients):
+        digits, rest = [], p
+        for d in reversed(dimensions):
+            digits.append(rest % d)
+            rest //= d
+        digits.reverse()                      # digits[k-1] = index of factor k
+        ia = ib = 0
+        for k in side_a:
+            ia = ia * dimensions[k - 1] + digits[k - 1]
+        for k in side_b:
+            ib = ib * dimensions[k - 1] + digits[k - 1]
+        M[ia][ib] = z
+    return _rank(M)
+
+
+def is_entangled_across(state, subsystems):
+    """isEntangledAcross: Schmidt rank > 1 across the split."""
+    dims = [f.dimension for f in state.basis.factors]
+    return schmidt_rank(state.coefficients, dims, subsystems) > 1
+
+
+def entanglement_groups(state):
+    """entanglementGroups: one label per factor, first-appearance
+    numbering. A split with Schmidt rank 1 is a product split, and
+    both of its sides are unions of groups; the group of factor i is
+    the intersection of every product-split side that holds i."""
+    n = len(state.basis.factors)
+    every = frozenset(range(1, n + 1))
+    sides = []
+    for mask in range(1, 2 ** n - 1):
+        side = frozenset(k + 1 for k in range(n) if mask >> k & 1)
+        if not is_entangled_across(state, sorted(side)):
+            sides.append(side)
+    labels, groups = {}, []
+    for i in range(1, n + 1):
+        g = every
+        for side in sides:
+            if i in side:
+                g = g & side
+        if g not in labels:
+            labels[g] = len(labels) + 1
+        groups.append(labels[g])
+    return tuple(groups)
+
+
 def completes_identity(projectors, tol=TOL):
     """SUM_i projectors[i] == I -- measurement completeness."""
     n = len(projectors[0])
@@ -207,7 +363,7 @@ def apply_on_subsystems(matrix, states):
     product of the coefficient sequences), apply, re-express in the
     composite frame, canonicalize. The output is NECESSARILY composite
     when the operator entangles."""
-    basis = compose_basis([s.basis for s in states])
+    basis = formulate_tensor_basis([s.basis for s in states])
     joint_c = [1 + 0j]
     for s in states:
         joint_c = [x * y for x in joint_c for y in s.coefficients]
@@ -225,7 +381,7 @@ def tensor_states(states):
     operators separately, to the single joint state this returns. The
     result is NECESSARILY composite when the factors are entangled by
     a later application."""
-    basis = compose_basis([s.basis for s in states])
+    basis = formulate_tensor_basis([s.basis for s in states])
     joint_c = [1 + 0j]
     for s in states:
         joint_c = [x * y for x in joint_c for y in s.coefficients]
@@ -269,9 +425,6 @@ def _goldens():
     xBasis = Basis(2, H.columns)
     PLUS = State(xBasis, (rect(1, 0), rect(0, 0)))
     ZERO = State(zBasis, (rect(1, 0), rect(0, 0)))
-    ZEROxZ = Basis(4, tuple(a for m in zBasis.elements for a in (
-        tuple(x * y for x in m for y in zBasis.elements[0]),
-        tuple(x * y for x in m for y in zBasis.elements[1]))))
 
     checks = [
         ("H, X, CNOT unitary", all(is_unitary(m.columns)
@@ -284,7 +437,7 @@ def _goldens():
     ]
     basis, phi = apply_on_subsystems(CNOT.columns, [PLUS, ZERO])
     checks.append(("OnSubsystems composes xBasis (x) zBasis",
-                   basis.dimension == 4 and basis.left is xBasis))
+                   basis.dimension == 4 and basis.factors == (xBasis, zBasis)))
     phi_E = frame_to_E(phi, basis.elements)
     phiplus_E = (s, 0, 0, s)
     checks.append(("CNOT(|+>|0>) == |Phi+> (ray, E-frame)",
@@ -305,6 +458,49 @@ def _goldens():
     checks.append(("T|+> == (cos(pi/8), -i sin(pi/8)) in |+>'s frame",
                    all(abs(a - b) <= TOL for a, b in
                        zip(phi, (complex(c8, 0.0), complex(0.0, -s8))))))
+
+    # row-major storage and the new matrix algebra
+    checks.append(("row-major (1,2,3,4) -> columns ((1,3),(2,4))",
+                   matrix_from_rows(2, 2, (1, 2, 3, 4)) == ((1, 3), (2, 4))))
+    Y = matrix_from_rows(2, 2, (0, -1j, 1j, 0))
+    Z = matrix_from_rows(2, 2, (1, 0, 0, -1))
+    checks.append(("X Y == i Z", matrices_close(
+        matrix_multiplication((X.columns, Y)),
+        tuple(tuple(1j * z for z in c) for c in Z))))
+    checks.append(("H X H == Z", matrices_close(
+        matrix_multiplication((H.columns, X.columns, H.columns)), Z)))
+    checks.append(("P0 projector, H not", is_projector(P0.columns)
+                   and not is_projector(H.columns)))
+    checks.append(("P0 == |0><0|", matrices_close(
+        outer_product((1, 0), (1, 0)), P0.columns)))
+    checks.append(("inBasis(Z, xBasis) == X",
+                   matrices_close(in_basis(Z, xBasis), X.columns)))
+    checks.append(("|+> superposition in zBasis, not in xBasis",
+                   is_superposition_in(PLUS, zBasis)
+                   and not is_superposition_in(PLUS, xBasis)))
+
+    # entanglement
+    zz = formulate_tensor_basis((zBasis, zBasis))
+    zzz = formulate_tensor_basis((zBasis, zBasis, zBasis))
+    BELL = State(zz, (s, 0, 0, s))
+    PROD = State(zz, (s, s, 0, 0))                     # |0> (x) |+>
+    # Bell pair on qubits 1 and 3, |0> on qubit 2: (|000> + |101>)/sqrt2
+    SPLIT = State(zzz, (s, 0, 0, 0, 0, s, 0, 0))
+    GHZ = State(zzz, (s, 0, 0, 0, 0, 0, 0, s))
+    checks.append(("zzBasis dimension 4, factors kept",
+                   zz.dimension == 4 and zz.factors == (zBasis, zBasis)))
+    checks.append(("Bell entangled across (1)", is_entangled_across(BELL, [1])))
+    checks.append(("|0>|+> not entangled across (1)",
+                   not is_entangled_across(PROD, [1])))
+    checks.append(("split state: (2) product, (1) entangled",
+                   not is_entangled_across(SPLIT, [2])
+                   and is_entangled_across(SPLIT, [1])))
+    checks.append(("groups: Bell (1,1), product (1,2)",
+                   entanglement_groups(BELL) == (1, 1)
+                   and entanglement_groups(PROD) == (1, 2)))
+    checks.append(("groups: split (1,2,1), GHZ (1,1,1)",
+                   entanglement_groups(SPLIT) == (1, 2, 1)
+                   and entanglement_groups(GHZ) == (1, 1, 1)))
 
     ok = True
     for label, passed in checks:

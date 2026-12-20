@@ -1,175 +1,407 @@
 library package ComplexLinearAlgebra {
-    attribute def Vector :> VectorValues::NumericalVectorValue {
+    attribute def Vector :> VectorValues::VectorValue, Collections::Array {
         doc
         /* raw coordinates in the standard basis E -- the fixed
          * point of the coordinate map: coordinates in E are the
-         * vector. Specialises the KerML NumericalVectorValue
-         * (one-dimensional Array of NumericalValue); elements are
-         * redefined as Complex under the project name c. */
-        attribute c :>> elements : ScalarValues::Complex [2..*] ordered;
-        attribute :>> dimension = SequenceFunctions::size(c) as ScalarValues::Positive;
+         * vector. A one-dimensional KerML Array of Complex values;
+         * elements are redefined as Complex under the project name c.
+         * Specialises the abstract VectorValues::VectorValue (the
+         * meaning: a vector) and Collections::Array (the storage),
+         * the same pairing the library uses for NumericalVectorValue,
+         * but not NumericalVectorValue itself: that one redefines
+         * elements without nonunique (unique by default, KerML
+         * 7.3.4.4), which would forbid repeated coordinates such as
+         * (1, 0, 0, 0), and a redefinition cannot relax it. */
+        attribute c :>> elements : ScalarValues::Complex [2..*] ordered nonunique;
+        attribute dimension : ScalarValues::Positive [1] :>> dimensions = SequenceFunctions::size(c) as ScalarValues::Positive;
     }
-    attribute def Matrix {
+
+    attribute def Matrix :> Collections::Array {
         doc
-        /* a matrix as its ordered COLUMNS, each a Vector of
-         * standard-basis coordinates. column k = image of e_k;
-         * M . v = SUM_k columns[k] * v.c[k]. The order is
-         * load-bearing: column k corresponds to basis index k. */
-        attribute columns : Vector [2..*] ordered nonunique;
-        assert constraint uniformShape {
-            /* every column carries the same coordinate count */
-            columns->ControlFunctions::forAll {
-                in col : Vector;
-                SequenceFunctions::size(col.c) == SequenceFunctions::size(columns#(1).$::ComplexLinearAlgebra::Vector::c)
-            }
-        }
+        /* a matrix as a rank-2 KerML Array of Complex entries.
+         * STORAGE: elements are row-major, as KerML requires for
+         * every Array, so entry (i, j) is m#(i, j) =
+         * elements#((i-1) * columnCount + j); write a matrix row by
+         * row, exactly as on paper. MEANING: column k is the image
+         * of e_k, M . v = SUM_k column(M, k) * v.c[k]. The shape is
+         * structural: dimensions = (rowCount, columnCount), and the
+         * inherited Array invariant flattenedSize == size(elements)
+         * replaces the former uniformShape assertion. */
+        attribute rowCount : ScalarValues::Positive;
+        attribute columnCount : ScalarValues::Positive;
+        attribute :>> dimensions = (rowCount, columnCount);
+        attribute :>> elements : ScalarValues::Complex [1..*] ordered nonunique;
     }
-    abstract attribute def QuantumOperator {
+
+    attribute def SquareMatrix :> Matrix {
         doc
-        /* Mathematical description of a quantum operator.
-         * Source: Quantum Conceptual Model (BS ISO/IEC 4879). */
+        /* a square matrix: an endomorphism of one d-dimensional
+         * space, so one number carries both the row and the column
+         * count. */
+        attribute dimension : ScalarValues::Positive;
+        attribute :>> rowCount = dimension;
+        attribute :>> columnCount = dimension;
     }
-    attribute def UnitaryMatrix :> Matrix, QuantumOperator {
+
+    attribute def UnitaryMatrix :> SquareMatrix {
         doc
         /* a square matrix that preserves inner products:
          * U . Ut = I. Its columns ARE an orthonormal basis --
-         * every unitary is also a change of basis. Supersedes
-         * QuantumBase::UnitaryOperator (the ISO 4879 concept, kept as
-         * a specialization). */
-        attribute dimension : ScalarValues::Positive = SequenceFunctions::size(columns) as ScalarValues::Positive;
-        /* the dimension d of the space this unitary acts on
-         * (U in U(d): a unitary is an endomorphism of one
-         * d-dimensional space, so squareness lets one number
-         * carry both the row and the column count). Equal to
-         * size(columns) by construction; constraints on
-         * operators use size(operatorMatrix.columns), which
-         * chains through the inherited Matrix typing. */
-        assert constraint square {
-            /* row count == column count */
-            SequenceFunctions::size(columns) == SequenceFunctions::size(columns#(1).$::ComplexLinearAlgebra::Vector::c)
-        }
+         * every unitary is also a change of basis. dimension is
+         * the d of U in U(d). */
         assert constraint unitary {
-            /* U . Ut = I -- in column form: the columns are
-             * pairwise orthonormal. Algebraic check is
-             * kernel-realized (Python owns the linear algebra). */
-            isUnitary(columns)
+            /* U . Ut = I. `that` is the matrix value owning this
+             * constraint (`self` would be the constraint itself).
+             * Algebraic check is kernel-realized. */
+            isUnitary(that)
         }
     }
-    calc def isUnitary {
+
+    attribute def HermitianMatrix :> SquareMatrix {
         doc
-        /* true iff U . Ut = I: columns pairwise orthonormal
-         * (diagonal <c_j|c_j> = 1; off-diagonal <c_j|c_k> = 0,
-         * both parts). */
-        in theColumns : Vector [2..*] ordered nonunique;
-        return result : ScalarValues::Boolean;
+        /* a self-adjoint matrix, A = At: observables, projectors
+         * and density matrices. */
+        assert constraint hermitian {
+            /* m#(i, j) == complexConjugate(m#(j, i)) for all i, j.
+             * Kernel-realized. */
+            isHermitian(that)
+        }
     }
+
+    attribute def ProjectorMatrix :> HermitianMatrix {
+        doc
+        /* an orthogonal projector, P = P-dagger and P P = P:
+         * the measurement operators of a projective measurement.
+         * Hermitian alone does not make a matrix a projector. */
+        assert constraint idempotent {
+            /* P P == P. Kernel-realized. */
+            matrixMultiplication((that, that)) == that
+        }
+    }
+
+    calc def column {
+        doc
+        /* column k of m as an ordered list of coordinates (the
+         * image of e_k). Elements are row-major, so column k is
+         * every columnCount-th element starting at position k
+         * (the flat form of m#(i, k), written out for tool support). */
+        in m : Matrix;
+        in k : ScalarValues::Positive;
+        return : ScalarValues::Complex [1..*] ordered nonunique =
+            (1..m.rowCount)->ControlFunctions::collect { in i : ScalarValues::Integer; m.elements#((i - 1) * m.columnCount + k) };
+    }
+
+    // ===== PRIMITIVE OPERATIONS: signature only, realised by pytools =====
+
+    // ---------- matrix (+) matrix ----------
+    calc def matrixAddition {
+        doc
+        /* M1 + M2 + ... + Mn, entrywise; all matrices share one
+         * shape. Kernel-realized. */
+        in theMatrices : Matrix [2..*] ordered nonunique;
+        return resultMatrix : Matrix;
+        assert constraint sameShape {
+            theMatrices->ControlFunctions::forAll { in m : Matrix;
+                m.rowCount == (theMatrices#(1) as Matrix).rowCount and
+                m.columnCount == (theMatrices#(1) as Matrix).columnCount }
+        }
+        assert constraint resultShape {
+            resultMatrix.rowCount == (theMatrices#(1) as Matrix).rowCount and
+            resultMatrix.columnCount == (theMatrices#(1) as Matrix).columnCount
+        }
+    }
+    calc def matrixSubtraction {
+        doc
+        /* M1 - M2 - ... - Mn, evaluated left to right, i.e. the first
+         * matrix minus the sum of the rest. Order is load-bearing:
+         * only the first element is not negated. All matrices share
+         * one shape. Kernel-realized. */
+        in theMatrices : Matrix [2..*] ordered nonunique;
+        return resultMatrix : Matrix;
+        assert constraint sameShape {
+            theMatrices->ControlFunctions::forAll { in m : Matrix;
+                m.rowCount == (theMatrices#(1) as Matrix).rowCount and
+                m.columnCount == (theMatrices#(1) as Matrix).columnCount }
+        }
+        assert constraint resultShape {
+            resultMatrix.rowCount == (theMatrices#(1) as Matrix).rowCount and
+            resultMatrix.columnCount == (theMatrices#(1) as Matrix).columnCount
+        }
+    }
+    calc def scalarMatrixMultiplication {
+        doc /* z A: every entry multiplied by the complex scalar z. Kernel-realized. */
+        in factor : ScalarValues::Complex;
+        in theMatrix : Matrix;
+        return resultMatrix : Matrix;
+        assert constraint resultShape {
+            resultMatrix.rowCount == theMatrix.rowCount and resultMatrix.columnCount == theMatrix.columnCount
+        }
+    }
+    calc def matrixMultiplication {
+        doc
+        /* M1 M2 ... Mn in list order, (AB)_ij = SUM_k A_ik B_kj.
+         * Order is load-bearing: acting on a vector, the LAST matrix
+         * acts first (M1 M2 v = M1 (M2 v)). Each neighbouring pair
+         * must be conformable. Kernel-realized. */
+        in theMatrices : Matrix [2..*] ordered nonunique;
+        return resultMatrix : Matrix;
+        assert constraint conformable {
+            (1..SequenceFunctions::size(theMatrices) - 1)->ControlFunctions::forAll { in i : ScalarValues::Integer;
+                (theMatrices#(i) as Matrix).columnCount == (theMatrices#(i + 1) as Matrix).rowCount }
+        }
+        assert constraint resultShape {
+            resultMatrix.rowCount == (theMatrices#(1) as Matrix).rowCount and
+            resultMatrix.columnCount == (SequenceFunctions::last(theMatrices) as Matrix).columnCount
+        }
+    }
+    calc def matrixTensorProduct {
+        doc
+        /* M1 (x) M2 (x) ... (x) Mn, the tensor product of operators
+         * in list order (subsystem 1 leftmost), realised in
+         * coordinates as the Kronecker product: for two factors,
+         * entry ((i-1) rows(M2) + k, (j-1) columns(M2) + l) =
+         * (M1)_ij (M2)_kl. Same ordering as vectorTensorProduct, so
+         * (A (x) B)(v (x) w) = (A v) (x) (B w). Kernel-realized. */
+        in theMatrices : Matrix [2..*] ordered nonunique;
+        return resultMatrix : Matrix;
+        assert constraint resultShape {
+            resultMatrix.rowCount == IntegerFunctions::product(theMatrices.rowCount) and
+            resultMatrix.columnCount == IntegerFunctions::product(theMatrices.columnCount)
+        }
+    }
+
+    // ---------- single-matrix operations ----------
+    calc def transpose {
+        doc /* A^T, (A^T)_ij = A_ji. Kernel-realized. */
+        in theMatrix : Matrix;
+        return resultMatrix : Matrix;
+        assert constraint resultShape {
+            resultMatrix.rowCount == theMatrix.columnCount and resultMatrix.columnCount == theMatrix.rowCount
+        }
+    }
+    calc def adjoint {
+        doc /* A-dagger, the conjugate transpose: (A+)_ij = complexConjugate(A_ji). Kernel-realized. */
+        in theMatrix : Matrix;
+        return resultMatrix : Matrix;
+        assert constraint resultShape {
+            resultMatrix.rowCount == theMatrix.columnCount and resultMatrix.columnCount == theMatrix.rowCount
+        }
+    }
+    calc def trace {
+        doc /* Tr A = SUM_i A_ii. Kernel-realized. */
+        in theMatrix : SquareMatrix;
+        return result : ScalarValues::Complex;
+    }
+    calc def identityMatrix {
+        doc /* the d x d identity I_d. Kernel-realized. */
+        in dimension : ScalarValues::Positive;
+        return resultMatrix : UnitaryMatrix;
+        assert constraint resultShape { resultMatrix.dimension == dimension }
+    }
+
+    // ---------- vector operations ----------
+    calc def vectorAddition {
+        doc /* v1 + v2 + ... + vn, componentwise. Kernel-realized. */
+        in theVectors : Vector [2..*] ordered nonunique;
+        return resultVector : Vector;
+        assert constraint sameDimension {
+            theVectors->ControlFunctions::forAll { in v : Vector;
+                v.dimension == (theVectors#(1) as Vector).dimension }
+        }
+        assert constraint resultShape { resultVector.dimension == (theVectors#(1) as Vector).dimension }
+    }
+    calc def vectorSubtraction {
+        doc
+        /* v1 - v2 - ... - vn, evaluated left to right, i.e. the first
+         * vector minus the sum of the rest. Kernel-realized. */
+        in theVectors : Vector [2..*] ordered nonunique;
+        return resultVector : Vector;
+        assert constraint sameDimension {
+            theVectors->ControlFunctions::forAll { in v : Vector;
+                v.dimension == (theVectors#(1) as Vector).dimension }
+        }
+        assert constraint resultShape { resultVector.dimension == (theVectors#(1) as Vector).dimension }
+    }
+    calc def scalarVectorMultiplication {
+        doc /* z v. Kernel-realized. */
+        in factor : ScalarValues::Complex;
+        in theVector : Vector;
+        return resultVector : Vector;
+        assert constraint resultShape { resultVector.dimension == theVector.dimension }
+    }
+
+
+    calc def vectorTensorProduct {
+        doc
+        /* v1 (x) v2 (x) ... (x) vn, the tensor product of vectors
+         * in list order, realised in coordinates as the Kronecker
+         * product: for two factors, component (i-1) dim(v2) + j =
+         * (v1)_i (v2)_j. Kernel-realized. */
+        in theVectors : Vector [2..*] ordered nonunique;
+        return resultVector : Vector;
+        assert constraint resultShape {
+            resultVector.dimension == IntegerFunctions::product(theVectors.dimension)
+        }
+    }
+
+    // ---------- matrix and vector ----------
+    calc def matrixVectorMultiplication {
+        doc /* M v, (Mv)_i = SUM_j M_ij v_j: applying an operator to a ket. Kernel-realized. */
+        in theMatrix : Matrix;
+        in theVector : Vector;
+        return resultVector : Vector;
+        assert constraint conformable { theMatrix.columnCount == theVector.dimension }
+        assert constraint resultShape { resultVector.dimension == theMatrix.rowCount }
+    }
+    calc def vectorMatrixMultiplication {
+        doc
+        /* v-dagger M, the bra <v| acting from the left, returned as
+         * the coordinates of the resulting bra:
+         * (v+ M)_j = SUM_i complexConjugate(v_i) M_ij. Kernel-realized. */
+        in theVector : Vector;
+        in theMatrix : Matrix;
+        return resultVector : Vector;
+        assert constraint conformable { theVector.dimension == theMatrix.rowCount }
+        assert constraint resultShape { resultVector.dimension == theMatrix.columnCount }
+    }
+    calc def outerProduct {
+        doc /* |v><w|, entry (i, j) = v_i complexConjugate(w_j); e.g. a projector |v><v|. Kernel-realized. */
+        in ket : Vector;
+        in bra : Vector;
+        return resultMatrix : Matrix;
+        assert constraint resultShape {
+            resultMatrix.rowCount == ket.dimension and resultMatrix.columnCount == bra.dimension
+        }
+    }
+    calc def matrixFromColumns {
+        doc
+        /* the matrix whose column k is theColumns#(k), e.g. the
+         * change-of-basis matrix B = [b_1 ... b_n] of a basis.
+         * Kernel-realized. */
+        in theColumns : Vector [1..*] ordered nonunique;
+        return resultMatrix : Matrix;
+        assert constraint resultShape {
+            resultMatrix.columnCount == SequenceFunctions::size(theColumns) and
+            theColumns->ControlFunctions::forAll { in v : Vector; v.dimension == resultMatrix.rowCount }
+        }
+    }
+
+    // ---------- scalar and inner product ----------
+    calc def complexConjugate {
+        doc /* complex conjugate, re(z) - i im(z). Kernel-realized. */
+        in theValue : ScalarValues::Complex;
+        return result : ScalarValues::Complex;
+    }
+
+    calc def innerProduct {
+        doc
+        /* Hermitian inner product <v|w> = SUM_i complexConjugate(v_i) w_i,
+         * antilinear in the first slot. Deliberately
+         * NOT a specialisation of VectorFunctions::inner, whose
+         * commutativity invariant holds only for real vectors.
+         * Kernel-realized. */
+        in bra : Vector;
+        in ket : Vector;
+        return result : ScalarValues::Complex;
+        assert constraint sameDimension { bra.dimension == ket.dimension }
+    }
+
+    // ===== DERIVED CALCS: bodies written only with the primitives above =====
+
+    calc def norm {
+        doc /* ||v|| = sqrt(re <v|v>); <v|v> is real and non-negative. */
+        in theVector : Vector;
+        return result : ScalarValues::Real =
+            RealFunctions::sqrt(ComplexFunctions::re(innerProduct(theVector, theVector)));
+    }
+
+    calc def normalise {
+        doc /* v / ||v||; undefined for the zero vector. */
+        in theVector : Vector;
+        return resultVector : Vector =
+            scalarVectorMultiplication(ComplexFunctions::rect(1.0 / norm(theVector), 0.0), theVector);
+    }
+
+    calc def expectationValue {
+        doc /* <v|M|v> = innerProduct(v, M v); real when M is Hermitian. */
+        in theVector : Vector;
+        in theMatrix : SquareMatrix;
+        return result : ScalarValues::Complex =
+            innerProduct(theVector, matrixVectorMultiplication(theMatrix, theVector));
+        assert constraint conformable { theMatrix.dimension == theVector.dimension }
+    }
+
+    calc def isUnitary {
+        doc /* true iff U U-dagger == I. */
+        in theMatrix : SquareMatrix;
+        return result : ScalarValues::Boolean =
+            matrixMultiplication((theMatrix, adjoint(theMatrix))) == identityMatrix(theMatrix.dimension);
+    }
+
+    calc def isHermitian {
+        doc /* true iff A-dagger == A. */
+        in theMatrix : SquareMatrix;
+        return result : ScalarValues::Boolean = adjoint(theMatrix) == theMatrix;
+    }
+
     calc def isOrthonormal {
-        doc /* true iff <m_j|m_k> = delta_jk for all pairs. */
-        in theElements : Vector [2..*] ordered nonunique;
-        return result : ScalarValues::Boolean;
+        doc /* true iff <m_j|m_k> = delta_jk for every ordered pair (j, k). */
+        in theVectors : Vector [2..*] ordered nonunique;
+        return result : ScalarValues::Boolean =
+            (1..SequenceFunctions::size(theVectors))->ControlFunctions::forAll { in j : ScalarValues::Integer;
+                (1..SequenceFunctions::size(theVectors))->ControlFunctions::forAll { in k : ScalarValues::Integer;
+                    innerProduct(theVectors#(j) as Vector, theVectors#(k) as Vector) ==
+                        (if j == k ? ComplexFunctions::rect(1.0, 0.0) else ComplexFunctions::rect(0.0, 0.0)) } };
     }
+
     calc def isNormalised {
         doc
-        /* true iff SUM_i |theCoefficients[i]|^2 == 1
-         * (no square root -- exactness-friendly). */
+        /* true iff SUM_i |c_i|^2 == 1, written as
+         * SUM_i complexConjugate(c_i) * c_i == 1 (no square root --
+         * exactness-friendly). */
         in theCoefficients : ScalarValues::Complex [2..*] ordered nonunique;
-        return result : ScalarValues::Boolean;
+        return result : ScalarValues::Boolean =
+            ComplexFunctions::sum(theCoefficients->ControlFunctions::collect { in z : ScalarValues::Complex;
+                complexConjugate(z) * z }) == ComplexFunctions::rect(1.0, 0.0);
     }
+
     calc def normsEqual {
-        doc
-        /* true iff ||firstVector||^2 == ||secondVector||^2 --
-         * unitarity's norm preservation on arbitrary
-         * (unnormalized) vectors. */
-        in firstVector : Vector ordered nonunique;
-        in secondVector : Vector ordered nonunique;
-        return result : ScalarValues::Boolean;
+        doc /* true iff <v|v> == <w|w>: norm preservation, without square roots. */
+        in theVectors : Vector [2..*] ordered nonunique;
+        return result : ScalarValues::Boolean =
+            theVectors->ControlFunctions::forAll { in v : Vector;
+                innerProduct(v, v) == innerProduct(theVectors#(1) as Vector, theVectors#(1) as Vector) };
     }
-    calc def stateNormsEqual {
-        doc
-        /* true iff the two states carry equal coefficient
-         * norms -- frame-invariant (basis change preserves it). */
-        in firstState : Ontology::QuantumState;
-        in secondState : Ontology::QuantumState;
-        return result : ScalarValues::Boolean;
-    }
+
     calc def isCanonical {
         doc
-        /* true iff the FIRST nonzero coefficient (in position
-         * order) has re > 0 and im == 0 -- the ray convention
-         * that makes state writing deterministic. Every ray has
-         * exactly one canonical writing, so physical-state
-         * equality becomes plain structural equality. Relative
-         * phases are preserved (only the unobservable global
-         * phase is fixed). */
+        /* true iff the FIRST nonzero coefficient (in position order) has
+         * re > 0 and im == 0: the ray convention that makes state writing
+         * deterministic (only the unobservable global phase is fixed). */
         in theCoefficients : ScalarValues::Complex [2..*] ordered nonunique;
-        return result : ScalarValues::Boolean;
+        private attribute firstNonzero : ScalarValues::Complex [0..1] =
+            SequenceFunctions::head(theCoefficients->ControlFunctions::select { in z : ScalarValues::Complex;
+                not ComplexFunctions::isZero(z) });
+        return result : ScalarValues::Boolean =
+            ComplexFunctions::re(firstNonzero) > 0.0 and ComplexFunctions::im(firstNonzero) == 0.0;
     }
-    calc def tensorBasis {
-        doc
-        /* the composite basis of two factor bases: dimension =
-         * left.dimension * right.dimension; elements ordered
-         * Kronecker-style, position p (1-based) = (i-1) *
-         * right.dimension + j -- element i of left tensored with
-         * element j of right. Kernel-realized; the result is an
-         * QuantumBase::TensorBasis, so the subsystem cut is queryable. */
-        in left : Ontology::Basis;
-        in right : Ontology::Basis;
-        return b : Utility::TensorBasis;
-    }
+
     calc def isSuperposition {
         doc
-        /* true iff at least TWO coefficients are nonzero, i.e. the
-         * state is not a single element of the frame its coefficients
-         * are written in. BASIS-RELATIVE: theCoefficients MUST be
-         * coordinates in the basis of interest (e.g. the measurement
-         * basis). Zero test follows the kernel exactness convention
-         * (see isCanonical). Kernel-realized. */
+        /* true iff at least TWO coefficients are nonzero. BASIS-RELATIVE:
+         * the coefficients must be coordinates in the basis of interest. */
         in theCoefficients : ScalarValues::Complex [1..*] ordered nonunique;
-        return result : ScalarValues::Boolean;
+        return result : ScalarValues::Boolean =
+            SequenceFunctions::size(theCoefficients->ControlFunctions::select { in z : ScalarValues::Complex;
+                not ComplexFunctions::isZero(z) }) >= 2;
     }
-    calc def isSuperpositionIn {
-        doc
-        /* frame-aware form: true iff theState, re-expressed in
-         * theBasis, satisfies isSuperposition. Kernel performs the
-         * change of basis first. Kernel-realized. */
-        in theState : Ontology::QuantumState;
-        in theBasis : Ontology::Basis;
-        return result : ScalarValues::Boolean;
-    }
-    calc def isEntangledState {
-        doc
-        /* true iff the pure bipartite state is NOT a product across
-         * the cut carried by theCut (Schmidt rank > 1). Coefficients
-         * in the Kronecker order of tensorBasis. Invariant under basis
-         * change WITHIN each factor; depends only on the cut.
-         * SCOPE: pure states, one bipartite cut. Mixed-state
-         * separability is NOT decided here. Multipartite: evaluate
-         * once per cut of interest. Precondition: pair with
-         * isInHilbertSpace(theCoefficients, theCut).
-         * Kernel-realized. */
-        in theCoefficients : ScalarValues::Complex [2..*] ordered nonunique;
-        in theCut : Utility::TensorBasis;
-        return result : ScalarValues::Boolean;
-    }
-    calc def isInHilbertSpace {
-        doc
-        /* true iff theCoefficients describe a valid PURE state of
-         * the space spanned by theBasis: (1) coordinate count equals
-         * theBasis.dimension (structural, model-expressed),
-         * (2) normalised (delegated via isNormalised). Global phase
-         * is NOT checked; pair with isCanonical where deterministic
-         * writing is required. */
-        in theCoefficients : ScalarValues::Complex [2..*] ordered nonunique;
-        in theBasis : Ontology::Basis;
-        return result : ScalarValues::Boolean = SequenceFunctions::size(theCoefficients) == theBasis.dimension and isNormalised(theCoefficients);
-    }
+
     calc def completesToIdentity {
         doc
-        /* true iff SUM_i theProjectors[i] == I -- the completeness
-         * of a measurement's outcome set (the projectors of a
-         * projective measurement sum to the identity). Algebraic
-         * check is kernel-realized. */
-        in theProjectors : Matrix [2..*] ordered nonunique;
-        return result : ScalarValues::Boolean;
+        /* true iff P1 + P2 + ... + Pn == I: the completeness of a
+         * measurement's outcome set. */
+        in theProjectors : SquareMatrix [2..*] ordered nonunique;
+        return result : ScalarValues::Boolean =
+            matrixAddition(theProjectors) == identityMatrix((theProjectors#(1) as SquareMatrix).dimension);
     }
 }
