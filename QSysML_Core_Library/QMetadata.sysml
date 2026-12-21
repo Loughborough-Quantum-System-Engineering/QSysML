@@ -8,17 +8,15 @@ library package QMetadata {
     abstract metadata def Relation {
         :>> annotatedElement : SysML::Dependency;
     }
-    metadata def <determined> systemPropertiesDeterminedByQuantumPhysics :> Relation;
-    metadata def <mathematicallyRepresents> MathematicallyRepresents :> Relation;
-    metadata def <combines> Combines :> Relation;
-    metadata def <spans> SpansIn :> Relation;
-    metadata def <propertyOf> PropertyOf :> Relation;
-    metadata def <describedIn> stateCannotBeDescribedIndependently :> Relation;
-    metadata def <actOn> ActOn :> Relation;
-    metadata def <determinesEvolutionOf> DeterminesEvolutionOf :> Relation;
-    metadata def <unchangedBy> LeftUnchangedByTheActionOf :> Relation;
-    metadata def <factor> ComplexScalingFactorOf :> Relation;
-    metadata def <characterises> Characterises :> Relation;
-    metadata def <encoded> EncodedIn :> Relation;
-    metadata def <usedToEncode> UsedToEncode :> Relation;
+    metadata def <DeterminedBy> systemPropertiesDeterminedByQuantumPhysics :> Relation;
+    metadata def <MathematicallyRepresents> MathematicallyRepresents :> Relation;
+    metadata def <CombinationOf> Combines :> Relation;
+    metadata def <SpansIn> SpansIn :> Relation;
+    metadata def <PropertyOf> PropertyOf :> Relation;
+    metadata def <ActsOn> ActOn :> Relation;
+    metadata def <DeterminesEvolutionOf> DeterminesEvolutionOf :> Relation;
+    metadata def <UnchangedByActionOf> LeftUnchangedByTheActionOf :> Relation;
+    metadata def <ScalingFactorOf> ComplexScalingFactorOf :> Relation;
+    metadata def <EncodedIn> EncodedIn :> Relation;
+    metadata def <UsedToEncode> UsedToEncode :> Relation;
 }

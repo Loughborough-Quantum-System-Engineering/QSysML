@@ -17,4 +17,4 @@ All uses are qualified names (for example `ScalarValues::Real`), so no package n
 | `QStates` | `ComplexFunctions`, `ControlFunctions`, `IntegerFunctions`, `RealFunctions`, `ScalarValues`, `SequenceFunctions`, `TrigFunctions` |
 | `Operators` | `ComplexFunctions`, `IntegerFunctions`, `RealFunctions`, `ScalarValues`, `TrigFunctions` |
 | `Operations` | `ComplexFunctions`, `ControlFunctions`, `IntegerFunctions`, `ScalarValues`, `SequenceFunctions` |
-| `Utility` | `ComplexFunctions`, `RealFunctions`, `ScalarValues` |
+

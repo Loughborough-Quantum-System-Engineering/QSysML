@@ -37,7 +37,7 @@ library package Ontology {
         attribute quantumState : QuantumState [1];
         attribute quantumCoherence : QuantumCoherence [0..1];
     }
-    #determined dependency DeterminedBy from QuantumSystem to QuantumPhysics;
+    #DeterminedBy dependency QuantumSystem to QuantumPhysics;
     abstract attribute def QuantumState {
         doc
         /* 3.2.7
@@ -49,7 +49,7 @@ library package Ontology {
             P >= 0.0 and P <= 1.0 and NumericalFunctions::sum(P) == 1.0
         }
     }
-    #spans dependency SpansIn from QuantumState to HilbertSpace;
+    #SpansIn dependency QuantumState to HilbertSpace;
     abstract attribute def WaveFunction {
         doc
         /* 3.2.7
@@ -57,7 +57,7 @@ library package Ontology {
          * representation of a quantum state in a particular basis of the
          * Hilbert space. */
     }
-    #mathematicallyRepresents dependency MathematicallyRepresent from WaveFunction to QuantumState;
+    #MathematicallyRepresents dependency WaveFunction to QuantumState;
     abstract attribute def QuantumSuperposition {
         doc
         /* 3.2.8
@@ -65,7 +65,7 @@ library package Ontology {
          * (3.2.7) */
         attribute combinedStates : QuantumState [2..*];
     }
-    #combines dependency CombinationOf from QuantumSuperposition to QuantumState;
+    #CombinationOf dependency QuantumSuperposition to QuantumState;
     abstract attribute def SuperpositionedState :> QuantumState {
         attribute superposition : QuantumSuperposition;
     }
@@ -87,7 +87,7 @@ library package Ontology {
         /* It is the "a set of basis states" in Note 2. */
         attribute basisStates : BasisState [2..*];
     }
-    #spans dependency SpansIn from Basis to HilbertSpace;
+    #SpansIn dependency Basis to HilbertSpace;
     abstract attribute def QuantumEntanglement {
         doc
         /* 3.2.10
@@ -96,7 +96,7 @@ library package Ontology {
          * state cannot be described in terms of independent characteristics of
          * its individual constituents */
     }
-    #propertyOf dependency PropertyOf from QuantumEntanglement to QuantumState;
+    #PropertyOf dependency QuantumEntanglement to QuantumState;
     abstract attribute def EntangledState :> QuantumState {
         attribute entanglement : QuantumEntanglement;
     }
@@ -113,7 +113,7 @@ library package Ontology {
          * operator (3.2.2) that acts on quantum states (3.2.7) in Hilbert space
          * (3.2.1) */
     }
-    #actOn dependency ActsOn from QuantumOperator to QuantumState;
+    #ActsOn dependency QuantumOperator to QuantumState;
     abstract attribute def Hamiltonian :> QuantumOperator {
         doc
         /* 3.2.12
@@ -121,7 +121,7 @@ library package Ontology {
          * coherent evolution of a quantum system (3.2.6) */
     }
     /* add in the utility some Hamiltonian Operators as implementation example of this concept. */
-    #determinesEvolutionOf dependency DeterminesEvolutionOf from Hamiltonian to QuantumSystem;
+    #DeterminesEvolutionOf dependency Hamiltonian to QuantumSystem;
     abstract attribute def Eigenstate :> QuantumState {
         doc
         /* 3.2.13
@@ -129,21 +129,21 @@ library package Ontology {
          * a quantum operator (3.2.11), except for a complex scaling factor */
         attribute eigenvalue : Eigenvalue [1];
     }
-    #unchangedBy dependency UnchangedByActionOf from Eigenstate to QuantumOperator;
+    #UnchangedByActionOf dependency Eigenstate to QuantumOperator;
     abstract attribute def Eigenvalue :> ScalarValues::Complex {
         doc
         /* 3.2.14
          * <quantum physics>complex scaling factor corresponding to the
          * eigenstate (3.2.13) of a quantum operator (3.2.11) */
     }
-    #factor dependency ScalingFactorOf from Eigenvalue to QuantumOperator;
+    #ScalingFactorOf dependency Eigenvalue to QuantumOperator;
     abstract attribute def Eigenspace :> HilbertSpace {
         doc
         /* 3.2.15
          * <quantum physics>Hilbert space (3.2.1) spanned by a set of eigenstates
          * (3.2.13) that share the same eigenvalue (3.2.14) */
     }
-    #spans dependency SpansIn from Eigenstate to Eigenspace;
+    #SpansIn dependency Eigenstate to Eigenspace;
     abstract action def QuantumMeasurement {
         doc
         /* 3.2.16
@@ -154,7 +154,7 @@ library package Ontology {
         out attribute physicalProperty [1];
         ref item meterSystem [0..1];
     }
-    #actOn dependency ActOn from QuantumMeasurement to QuantumState;
+    #ActsOn dependency QuantumMeasurement to QuantumState;
     action def ProjectiveMeasurement :> QuantumMeasurement {
         doc
         /* 3.2.17
@@ -176,7 +176,7 @@ library package Ontology {
         /* 3.3.1
          * information contained or encoded in a quantum state (3.2.7). */
     }
-    #encoded dependency EncodedIn from QuantumInformation to QuantumState;
+    #EncodedIn dependency QuantumInformation to QuantumState;
     abstract action def QuantumEncoding {
         doc
         /* 3.3.2
@@ -212,8 +212,8 @@ library package Ontology {
          * two basis states (3.2.9) of a qubit (3.3.3), or one qubit of quantum
          * information (3.3.1) */
     }
-    #usedToEncode dependency UsedToEncode from PhysicalQubit to BasisState;
-    #usedToEncode dependency UsedToEncode from PhysicalQubit to QuantumInformation;
+    #UsedToEncode dependency PhysicalQubit to BasisState;
+    #UsedToEncode dependency PhysicalQubit to QuantumInformation;
     abstract item def PhysicalQudit :> Qudit {
         doc
         /* 3.3.6
@@ -221,8 +221,8 @@ library package Ontology {
          * multiple (d) basis states (3.2.9) of a qudit (3.3.4) or one qudit of
          * quantum information (3.3.1) */
     }
-    #usedToEncode dependency UsedToEncode from PhysicalQudit to BasisState;
-    #usedToEncode dependency UsedToEncode from PhysicalQudit to QuantumInformation;
+    #UsedToEncode dependency PhysicalQudit to BasisState;
+    #UsedToEncode dependency PhysicalQudit to QuantumInformation;
     abstract item def LogicalQubit :> Qubit {
         doc
         /* 3.3.7
