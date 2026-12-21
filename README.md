@@ -43,6 +43,8 @@ Each term carries its clause number and definition, and each relation stated by 
 
 ![Ontological view of the core library](figures/OntologyTagged.png)
 
+See the [table of ontology terms](OntologyTable.md).
+
 ### pytools
 
 [`QSysML_Core_Library/pytools/`](QSysML_Core_Library/pytools) is the model-to-model (M2M) realisation engine.
