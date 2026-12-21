@@ -1,4 +1,4 @@
-# QSysML (version 1.0.0)
+# QSysML (version 0.1.0)
 
 QSysML is a SysML v2 library for modelling quantum systems.
 The aim of this project is to give a foundation for modelling quantum systems, which is currently considered challenging.
