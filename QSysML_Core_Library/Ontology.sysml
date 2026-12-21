@@ -65,7 +65,7 @@ library package Ontology {
          * (3.2.7) */
         attribute combinedStates : QuantumState [2..*];
     }
-    #Combines dependency QuantumSuperposition to QuantumState;
+    #CombinationOf dependency QuantumSuperposition to QuantumState;
     abstract attribute def SuperpositionedState :> QuantumState {
         attribute superposition : QuantumSuperposition;
     }

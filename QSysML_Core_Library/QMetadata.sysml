@@ -10,7 +10,7 @@ library package QMetadata {
     }
     metadata def <DeterminedBy> systemPropertiesDeterminedByQuantumPhysics :> Relation;
     metadata def <MathematicallyRepresents> MathematicallyRepresents :> Relation;
-    metadata def <Combines> Combines :> Relation;
+    metadata def <CombinationOf> Combines :> Relation;
     metadata def <SpansIn> SpansIn :> Relation;
     metadata def <PropertyOf> PropertyOf :> Relation;
     metadata def <ActsOn> ActOn :> Relation;
