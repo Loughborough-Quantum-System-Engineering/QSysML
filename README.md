@@ -34,6 +34,7 @@ The computation itself is done by `pytools`.
 
 A solid arrow is an import and a dashed arrow is a qualified-name reference.
 Standard library packages are hidden.
+This diagram is created by using https://github.com/systems-researcher/sysmlv2-dependency-visualizer
 The standard library packages each core package uses are listed in the [core library README](QSysML_Core_Library/README.md).
 
 ### Ontology
