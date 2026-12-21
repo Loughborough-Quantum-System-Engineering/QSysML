@@ -365,7 +365,84 @@ library package QStates {
         :>> members = ('|+i>', '|-i>');
     }
 
-    // Named states moved to Utility
+    // States
+    attribute zeroState : QuantumState {
+        doc
+        /* |0>: the 0 computational state -- a computational-basis
+         * measurement returns 0 with certainty; north pole of the
+         * Bloch sphere. Element 1 of zBasis. Also known as:
+         * computational basis state |0>, ket 0; spin-up in a
+         * spin-1/2 reading, ground state |g> where |0> is the
+         * lowest energy level, logical 0 when it encodes a
+         * classical bit. Source: Nielsen-Chuang sec 1.2. */
+        :>> basis = zBasis;
+        :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
+    }
+    attribute oneState : QuantumState {
+        doc
+        /* |1>: the 1 computational state -- a computational-basis
+         * measurement returns 1 with certainty; south pole of the
+         * Bloch sphere. Element 2 of zBasis. Also known as:
+         * computational basis state |1>, ket 1; spin-down in a
+         * spin-1/2 reading, excited state |e> where |1> is the
+         * higher energy level, logical 1 when it encodes a
+         * classical bit. Source: Nielsen-Chuang sec 1.2. */
+        :>> basis = zBasis;
+        :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
+    }
+    attribute plusState : QuantumState {
+        doc
+        /* |+> = ( |0> + |1> ) / sqrt(2): the equal superposition of
+         * the two computational states with no relative phase, +1
+         * eigenstate of the Pauli X operator (an xBasis measurement
+         * returns + with certainty, a computational one 0 or 1 with
+         * equal probability); positive x axis of the Bloch sphere.
+         * Element 1 of xBasis, in which it is written here; in
+         * zBasis its coefficients are ('|+>').c. Also known as: plus
+         * state, X-basis '+' state, diagonal state |D> (photon).
+         * Source: Nielsen-Chuang sec 1.2. */
+        :>> basis = xBasis;
+        :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
+    }
+    attribute minusState : QuantumState {
+        doc
+        /* |-> = ( |0> - |1> ) / sqrt(2): the equal superposition
+         * with relative phase pi, -1 eigenstate of the Pauli X
+         * operator (an xBasis measurement returns - with
+         * certainty); negative x axis of the Bloch sphere. Element 2
+         * of xBasis, in which it is written here; in zBasis its
+         * coefficients are ('|->').c. Also known as: minus state, X-basis
+         * '-' state, anti-diagonal state |A> (photon). Source:
+         * Nielsen-Chuang sec 1.2. */
+        :>> basis = xBasis;
+        :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
+    }
+    attribute plusIState : QuantumState {
+        doc
+        /* |+i> = ( |0> + i|1> ) / sqrt(2): the equal superposition
+         * with relative phase +pi/2, +1 eigenstate of the Pauli Y
+         * operator (a yBasis measurement returns +i with
+         * certainty); positive y axis of the Bloch sphere. Element 1
+         * of yBasis, in which it is written here; in zBasis its
+         * coefficients are ('|+i>').c. Also known as: +i state, |i> state,
+         * Y-basis '+' state, circular state |R> or |L> (photon, by
+         * convention). Source: Nielsen-Chuang sec 1.2. */
+        :>> basis = yBasis;
+        :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
+    }
+    attribute minusIState : QuantumState {
+        doc
+        /* |-i> = ( |0> - i|1> ) / sqrt(2): the equal superposition
+         * with relative phase -pi/2, -1 eigenstate of the Pauli Y
+         * operator (a yBasis measurement returns -i with
+         * certainty); negative y axis of the Bloch sphere. Element 2
+         * of yBasis, in which it is written here; in zBasis its
+         * coefficients are ('|-i>').c. Also known as: -i state, Y-basis
+         * '-' state, circular state |R> or |L> (photon, by
+         * convention). Source: Nielsen-Chuang sec 1.2. */
+        :>> basis = yBasis;
+        :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
+    }
 
     /* ---------------- Two qubits ---------------- */
     // Hilbert spaces
@@ -408,7 +485,96 @@ library package QStates {
         :>> factors = (zBasis, zBasis);
         :>> members = ('|00>', '|01>', '|10>', '|11>');
     }
-    // Named states moved to Utility
+    // States
+    attribute zeroZeroState : QuantumState {
+        doc
+        /* |00> = |0> tensor |0>: both qubits in the 0 state -- the
+         * usual initial state of a two-qubit register. A product
+         * (separable) state. Also known as: computational basis
+         * state |00>, the all-zero state. */
+        :>> basis = zzBasis;
+        :>> coefficients = (ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
+    }
+    attribute zeroOneState : QuantumState {
+        doc
+        /* |01> = |0> tensor |1>: first qubit 0, second qubit 1. A
+         * product (separable) state. Also known as: computational
+         * basis state |01>. */
+        :>> basis = zzBasis;
+        :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
+    }
+    attribute oneZeroState : QuantumState {
+        doc
+        /* |10> = |1> tensor |0>: first qubit 1, second qubit 0. A
+         * product (separable) state. Also known as: computational
+         * basis state |10>. */
+        :>> basis = zzBasis;
+        :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
+    }
+    attribute oneOneState : QuantumState {
+        doc
+        /* |11> = |1> tensor |1>: both qubits in the 1 state. A
+         * product (separable) state. Also known as: computational
+         * basis state |11>, the all-one state. */
+        :>> basis = zzBasis;
+        :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1.0, 0.0));
+    }
+    attribute phiPlusState : JointQuantumState {
+        doc
+        /* |Phi+> = ( |00> + |11> ) / sqrt(2): maximally entangled;
+         * the two qubits always read alike (perfect correlation in
+         * the computational basis). Prepared from |00> by a Hadamard
+         * on the first qubit and a CNOT. Also known as: Bell state
+         * (the archetype), beta_00 (Nielsen-Chuang), EPR state, EPR
+         * pair, maximally entangled state, the two-qubit GHZ (cat)
+         * state. Source: Nielsen-Chuang ch. 1. */
+        :>> basis = zzBasis;
+        :>> coefficients = (ComplexFunctions::rect(1 /
+                           RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 /
+                           RealFunctions::sqrt(2), 0.0));
+    }
+    attribute phiMinusState : JointQuantumState {
+        doc
+        /* |Phi-> = ( |00> - |11> ) / sqrt(2): maximally entangled;
+         * perfect correlation in the computational basis with
+         * relative phase pi between the |00> and |11> branches.
+         * |Phi+> under a Pauli Z on either qubit. Also known as:
+         * Bell state, beta_11 (Nielsen-Chuang), EPR state,
+         * maximally entangled state. Source: Nielsen-Chuang ch. 1. */
+        :>> basis = zzBasis;
+        :>> coefficients = (ComplexFunctions::rect(1 /
+                           RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(-1 /
+                           RealFunctions::sqrt(2), 0.0));
+    }
+    attribute psiPlusState : JointQuantumState {
+        doc
+        /* |Psi+> = ( |01> + |10> ) / sqrt(2): maximally entangled;
+         * the two qubits always read differently (perfect
+         * anti-correlation in the computational basis) -- a single
+         * 1 shared by the pair. |Phi+> under a Pauli X on either
+         * qubit. Also known as: Bell state, beta_01
+         * (Nielsen-Chuang), EPR state, maximally entangled state,
+         * the two-qubit W state. Source: Nielsen-Chuang ch. 1. */
+        :>> basis = zzBasis;
+        :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(1 /
+                           RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0));
+    }
+    attribute psiMinusState : JointQuantumState {
+        doc
+        /* |Psi-> = ( |01> - |10> ) / sqrt(2): maximally entangled;
+         * perfect anti-correlation in the computational basis with
+         * relative phase pi. The singlet state: the same state, up
+         * to global phase, in every basis --
+         * (U tensor U) |Psi-> = det(U) |Psi-> (zero total spin).
+         * |Phi+> under a Pauli Y on either qubit, up to global
+         * phase. Also known as: Bell state, beta_10
+         * (Nielsen-Chuang), singlet state, Bohm's EPR state (the
+         * spin version of the EPR paradox), maximally entangled
+         * state. Source: Nielsen-Chuang ch. 1. */
+        :>> basis = zzBasis;
+        :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(-1 /
+                           RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0));
+    }
 
     /* ---------------- Three qubits ---------------- */
     // Hilbert spaces
@@ -481,5 +647,34 @@ library package QStates {
         :>> factors = (zBasis, zBasis, zBasis);
         :>> members = ('|000>', '|001>', '|010>', '|011>', '|100>', '|101>', '|110>', '|111>');
     }
-    // Named states moved to Utility
+    // States
+    attribute ghzState : JointQuantumState {
+        doc
+        /* |GHZ> = ( |000> + |111> ) / sqrt(2): the
+         * Greenberger-Horne-Zeilinger state -- genuine tripartite
+         * entanglement with perfect three-way correlation (all
+         * three qubits read alike). Also known as: GHZ state,
+         * Schrodinger cat state (quantum-computing usage), the
+         * three-qubit member of the n-qubit GHZ family. Named after
+         * Greenberger, Horne and Zeilinger. */
+        :>> basis = zzzBasis;
+        :>> coefficients = (ComplexFunctions::rect(1 /
+                                               RealFunctions::sqrt(2), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                                               ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0),
+                                               ComplexFunctions::rect(1 / RealFunctions::sqrt(2), 0.0));
+    }
+    attribute wState : JointQuantumState {
+        doc
+        /* |W> = ( |001> + |010> + |100> ) / sqrt(3): one excitation
+         * shared among three qubits -- genuine tripartite
+         * entanglement of the W class, inequivalent to the GHZ
+         * state: tracing out one qubit leaves the other two
+         * entangled (a mixture of |00> and |Psi+>), whereas a GHZ
+         * state does not. Also known as: W state (named by Dür,
+         * Cirac and Tarrach, who introduced the class). */
+        :>> basis = zzzBasis;
+        :>> coefficients = (ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 / RealFunctions::sqrt(3), 0.0), ComplexFunctions::rect(1 /
+                           RealFunctions::sqrt(3), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(1 /
+                           RealFunctions::sqrt(3), 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0), ComplexFunctions::rect(0.0, 0.0));
+    }
 }
