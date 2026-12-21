@@ -23,7 +23,7 @@ The core library packages import only the SysML v2 and KerML standard libraries,
 | `QStates` | [`QStates.sysml`](QSysML_Core_Library/QStates.sysml) | `Basis`, `TensorBasis`, `QuantumState` and `JointQuantumState`, with state calculations (distance, angle, orthogonality, transition probability, change of basis, superposition and entanglement checks). |
 | `Operators` | [`Operators.sysml`](QSysML_Core_Library/Operators.sysml) | `QuantumOperator` and `UnitaryOperator`, the named gates as explicit matrices (Pauli, H, S, T, √X, CNOT, CZ, SWAP, iSWAP, √SWAP, Toffoli, Fredkin), the Z, X and Y basis projectors, and the amplitude damping channel. |
 | `Operations` | [`Operations.sysml`](QSysML_Core_Library/Operations.sysml) | The action families `ApplyQuantumOperator`, `ApplyUnitary`, `TensorStates`, `Measurement` and `SelectiveMeasurement`. |
-| `Utility` | [`Utility.sysml`](QSysML_Core_Library/Utility.sysml) | A façade layer for modellers: named states, named quantum operations (`UnitaryH`, `UnitaryCNOT`, ...), `QuantumOperationFlow`, and named measurements (`MeasureZ`, `MeasureX`, `MeasureY` and their post-measurement forms).|
+
 
 The calculation definitions in the model are signatures and constraints only.
 The computation itself is done by `pytools`.
