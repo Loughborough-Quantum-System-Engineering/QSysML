@@ -11,7 +11,7 @@ library package QMetadata {
     metadata def <determined> systemPropertiesDeterminedByQuantumPhysics :> Relation;
     metadata def <mathematicallyRepresents> MathematicallyRepresents :> Relation;
     metadata def <combines> Combines :> Relation;
-    metadata def <spans> Spans :> Relation;
+    metadata def <spans> SpansIn :> Relation;
     metadata def <propertyOf> PropertyOf :> Relation;
     metadata def <describedIn> stateCannotBeDescribedIndependently :> Relation;
     metadata def <actOn> ActOn :> Relation;
@@ -21,5 +21,4 @@ library package QMetadata {
     metadata def <characterises> Characterises :> Relation;
     metadata def <encoded> EncodedIn :> Relation;
     metadata def <usedToEncode> UsedToEncode :> Relation;
-    metadata def <encodedIn> EncodedIn :> Relation;
 }
